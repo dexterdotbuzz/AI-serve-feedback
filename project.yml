@@ -1,6 +1,8 @@
 name: ActionAndVision
 options:
   bundleIdPrefix: com.zenora
+  xcodeVersion: '14.3'
+  projectFormat: xcode16_0
   deploymentTarget:
     iOS: '16.0'
 settings:
