@@ -1,6 +1,7 @@
 name: ActionAndVision
 options:
   bundleIdPrefix: com.zenora
+  developmentLanguage: zh-Hant
   xcodeVersion: '14.3'
   projectFormat: xcode16_0
   deploymentTarget:

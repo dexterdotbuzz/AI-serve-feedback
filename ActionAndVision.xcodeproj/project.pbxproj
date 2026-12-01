@@ -229,11 +229,11 @@
 				};
 			};
 			buildConfigurationList = FB4CEEF50990728750119F9F /* Build configuration list for PBXProject "ActionAndVision" */;
-			developmentRegion = en;
+			developmentRegion = "zh-Hant";
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				Base,
-				en,
+				"zh-Hant",
 			);
 			mainGroup = 707DACA03DD4BDDAE6A4040E;
 			minimizedProjectReferenceProxies = 1;

@@ -24,6 +24,8 @@ xcodebuild -exportArchive -archivePath /tmp/ServeScope.xcarchive \
 
 Inspect the final `.app`/IPA with REA resource inspection and `asc ipa-info`: bundle/version, minimum OS, permissions, privacy manifest, opaque 1024px icon, retained notices and absence of Debug fixtures. Record archive/IPA SHA-256 with the source revision. Any later product change needs a new archive.
 
+The app UI supports Traditional Chinese (`zh-Hant`); English store metadata does not mean an English UI. Verify that the compiled bundle's development region and declared localizations are `zh-Hant`. Keep `project.yml`'s development language and `CFBundleLocalizations` consistent; the original default `en` incorrectly described the manual Chinese interface.
+
 ## App Store Connect
 
 The public API key can register the Bundle ID, provisioning profile and upload an IPA for an existing app. **Creating the new app record and publishing App Privacy answers require an authenticated Apple web session.** A browser login may be used through its UI; never extract cookies or paste passwords/2FA into agent chat. Without that session, preserve the signed IPA and stop at this blocker.
