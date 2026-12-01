@@ -77,6 +77,21 @@ final class VideoPipelineTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: interrupted.path))
     }
 
+    @MainActor func testCancellationCleansOwnedSourceAndUnfinishedSession() async throws {
+        let video = try await makeBlankVideo()
+        let root = directory.appendingPathComponent("sessions")
+        let store = CoachStore(root: root)
+        store.analyze(video, removeSource: true)
+        XCTAssertTrue(store.isAnalyzing)
+        store.cancel()
+        for _ in 0..<300 where store.isAnalyzing { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertFalse(store.isAnalyzing)
+        XCTAssertTrue(store.reports.isEmpty)
+        XCTAssertNil(store.error)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: video.path))
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: root.path).isEmpty)
+    }
+
     func makeBlankVideo() async throws -> URL {
         let url = directory.appendingPathComponent("blank.mov")
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)

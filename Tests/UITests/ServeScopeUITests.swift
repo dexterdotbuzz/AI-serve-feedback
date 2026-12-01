@@ -33,6 +33,35 @@ final class ServeScopeUITests: XCTestCase {
         app.buttons["完成"].tap()
         XCTAssertTrue(app.buttons["importPhotos"].exists)
     }
+    func testPhotoPickerCanBeCancelledAndOpenedAgain() {
+        let app = app()
+        for _ in 0..<2 {
+            app.buttons["importPhotos"].tap()
+            let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "取消"])).firstMatch
+            XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+            cancel.tap()
+            XCTAssertTrue(app.buttons["importPhotos"].waitForExistence(timeout: 3))
+        }
+    }
+    func testSimulatorCameraErrorIsRecoverable() {
+        #if targetEnvironment(simulator)
+        let app = app()
+        for _ in 0..<4 where !app.buttons["record"].isHittable { app.swipeUp() }
+        app.buttons["record"].tap()
+        XCTAssertTrue(app.alerts["請再試一次"].waitForExistence(timeout: 3))
+        app.alerts.buttons["知道了"].tap()
+        XCTAssertTrue(app.buttons["record"].exists)
+        #endif
+    }
+    func testLandscapeSettingsRemainUsable() {
+        let app = app()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        for _ in 0..<4 where !app.segmentedControls["hand"].isHittable { app.swipeUp() }
+        app.segmentedControls["hand"].buttons["左手"].tap()
+        XCTAssertTrue(app.segmentedControls["hand"].buttons["左手"].isSelected)
+        attach("landscape", app)
+    }
     func testEvidenceReportAndExport() {
         let app = app("--report-fixture")
         app.buttons["historyTab"].tap()
