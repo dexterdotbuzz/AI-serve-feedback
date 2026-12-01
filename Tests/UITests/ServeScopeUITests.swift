@@ -35,6 +35,7 @@ final class ServeScopeUITests: XCTestCase {
     }
     func testPhotoPickerCanBeCancelledAndOpenedAgain() {
         let app = app()
+        app.scrollViews.firstMatch.swipeUp()
         for _ in 0..<2 {
             app.buttons["importPhotos"].tap()
             let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "取消"])).firstMatch
@@ -46,7 +47,7 @@ final class ServeScopeUITests: XCTestCase {
     func testSimulatorCameraErrorIsRecoverable() {
         #if targetEnvironment(simulator)
         let app = app()
-        for _ in 0..<4 where !app.buttons["record"].isHittable { app.swipeUp() }
+        app.scrollViews.firstMatch.swipeUp()
         app.buttons["record"].tap()
         XCTAssertTrue(app.alerts["請再試一次"].waitForExistence(timeout: 3))
         app.alerts.buttons["知道了"].tap()
