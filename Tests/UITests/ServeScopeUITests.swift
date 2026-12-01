@@ -1,7 +1,10 @@
 import XCTest
 
 final class ServeScopeUITests: XCTestCase {
-    override func setUpWithError() throws { continueAfterFailure = false }
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+    }
     func app(_ flags: String...) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting"] + flags
@@ -23,7 +26,7 @@ final class ServeScopeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["你的第一份紀錄，從一段影片開始。"].waitForExistence(timeout: 3))
         attach("history-empty", app)
         app.buttons["開始分析"].tap()
-        XCTAssertTrue(app.buttons["importPhotos"].exists)
+        XCTAssertTrue(app.buttons["importPhotos"].waitForExistence(timeout: 3))
     }
     func testAboutAndPrivacy() {
         let app = app()
@@ -31,11 +34,11 @@ final class ServeScopeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["你的資料，由你掌握。"].waitForExistence(timeout: 3))
         attach("privacy", app)
         app.buttons["完成"].tap()
-        XCTAssertTrue(app.buttons["importPhotos"].exists)
+        XCTAssertTrue(app.buttons["importPhotos"].waitForExistence(timeout: 3))
     }
     func testPhotoPickerCanBeCancelledAndOpenedAgain() {
         let app = app()
-        app.scrollViews.firstMatch.swipeUp()
+        revealHomeControl(app.buttons["importPhotos"], in: app)
         for _ in 0..<2 {
             app.buttons["importPhotos"].tap()
             let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "取消"])).firstMatch
@@ -47,7 +50,7 @@ final class ServeScopeUITests: XCTestCase {
     func testSimulatorCameraErrorIsRecoverable() {
         #if targetEnvironment(simulator)
         let app = app()
-        app.scrollViews.firstMatch.swipeUp()
+        revealHomeControl(app.buttons["record"], in: app)
         app.buttons["record"].tap()
         XCTAssertTrue(app.alerts["請再試一次"].waitForExistence(timeout: 3))
         app.alerts.buttons["知道了"].tap()
@@ -58,7 +61,7 @@ final class ServeScopeUITests: XCTestCase {
         let app = app()
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
-        for _ in 0..<4 where !app.segmentedControls["hand"].isHittable { app.swipeUp() }
+        revealHomeControl(app.segmentedControls["hand"], in: app)
         app.segmentedControls["hand"].buttons["左手"].tap()
         XCTAssertTrue(app.segmentedControls["hand"].buttons["左手"].isSelected)
         attach("landscape", app)
@@ -96,5 +99,20 @@ final class ServeScopeUITests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+    private func revealHomeControl(_ target: XCUIElement, in app: XCUIApplication) {
+        XCTAssertTrue(target.waitForExistence(timeout: 5))
+        let scroll = app.scrollViews.firstMatch
+        let top: CGFloat = app.frame.height > app.frame.width ? 72 : 12
+        for _ in 0..<12 {
+            let bottom = app.buttons["analysisTab"].frame.minY - 8
+            if target.frame.minY >= top && target.frame.maxY <= bottom { return }
+            let offset: CGFloat = target.frame.maxY > bottom
+                ? -min(120, max(40, target.frame.maxY - bottom + 16))
+                : min(120, max(40, top - target.frame.minY + 16))
+            let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: offset)))
+        }
+        XCTFail("Control never became visible inside the scroll viewport")
     }
 }
