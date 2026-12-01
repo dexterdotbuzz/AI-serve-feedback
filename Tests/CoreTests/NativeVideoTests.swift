@@ -4,6 +4,23 @@ import XCTest
 @testable import ServeAnalysisCore
 
 final class NativeVideoTests: XCTestCase {
+    func testPreCancelledAnalysisDoesNotStartLoadingAnAsset() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let task = Task.detached {
+            // Ensure cancellation precedes the real analysis entry point, regardless of scheduling.
+            while !Task.isCancelled { await Task.yield() }
+            return try await VideoAnalyzer.analyze(url: directory.appendingPathComponent("missing.mov"), folder: directory, hand: .right, angle: .side) { _ in }
+        }
+        task.cancel()
+        do {
+            _ = try await task.value
+            XCTFail("A cancelled analysis must stop before attempting media loading")
+        } catch {
+            XCTAssertTrue(error is CancellationError, "Cancellation must not become a media-loading error: \(error)")
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path))
+    }
+
     func testEvidenceUsesTheSameFrameRatherThanThePreviousFrame() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

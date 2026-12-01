@@ -34,13 +34,33 @@ enum VideoAnalyzer {
 
     static func analyze(url: URL, folder: URL, hand: RacketHand, angle: CameraAngle,
                         progress: @escaping @Sendable (Double) -> Void) async throws -> SessionReport {
+        try Task.checkCancellation()
         let asset = AVURLAsset(url: url)
+        return try await withTaskCancellationHandler {
+            do {
+                let report = try await analyze(asset: asset, folder: folder, hand: hand, angle: angle, progress: progress)
+                try Task.checkCancellation()
+                return report
+            } catch {
+                // AVFoundation may report its own loading error after cancelLoading().
+                try Task.checkCancellation()
+                throw error
+            }
+        } onCancel: {
+            asset.cancelLoading()
+        }
+    }
+
+    private static func analyze(asset: AVURLAsset, folder: URL, hand: RacketHand, angle: CameraAngle,
+                                progress: @escaping @Sendable (Double) -> Void) async throws -> SessionReport {
+        try Task.checkCancellation()
         let duration = try await asset.load(.duration).seconds
         guard duration.isFinite, duration > 0.5, let track = try await asset.loadTracks(withMediaType: .video).first else {
             throw AnalysisError.invalidVideo
         }
         guard duration <= 180 else { throw AnalysisError.tooLong }
         let fps = try await track.load(.nominalFrameRate)
+        try Task.checkCancellation()
         let composition = AVMutableVideoComposition(propertiesOf: asset)
         let originalSize = composition.renderSize
         guard originalSize.width > 0, originalSize.height > 0 else { throw AnalysisError.invalidVideo }
@@ -59,6 +79,7 @@ enum VideoAnalyzer {
         }
         composition.renderSize = size
         composition.frameDuration = CMTime(value: 1, timescale: CMTimeScale(max(15, min(60, fps.rounded()))))
+        try Task.checkCancellation()
         let reader = try AVAssetReader(asset: asset)
         let output = makeReaderOutput(track: track, composition: composition)
         guard reader.canAdd(output) else { throw AnalysisError.invalidVideo }

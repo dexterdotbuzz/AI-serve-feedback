@@ -57,9 +57,11 @@ final class CoachStore: ObservableObject {
                 if access { source.stopAccessingSecurityScopedResource() }
                 if removeSource { try? FileManager.default.removeItem(at: source) }
             }
+            try Task.checkCancellation()
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let video = folder.appendingPathComponent("video.\(source.pathExtension.lowercased() == "mov" ? "mov" : "mp4")")
             try FileManager.default.copyItem(at: source, to: video)
+            try Task.checkCancellation()
             var report = try await VideoAnalyzer.analyze(url: video, folder: folder, hand: currentHand, angle: currentAngle) { value in
                 Task { @MainActor [weak self] in self?.progress = value }
             }
