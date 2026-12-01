@@ -1,0 +1,69 @@
+name: ActionAndVision
+options:
+  bundleIdPrefix: com.zenora
+  deploymentTarget:
+    iOS: '16.0'
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    DEVELOPMENT_TEAM: 6U648B342T
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: 1.0.0
+    CURRENT_PROJECT_VERSION: 1
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  ActionAndVision:
+    type: application
+    platform: iOS
+    deploymentTarget: '16.0'
+    sources:
+      - path: Sources
+      - path: ActionAndVision/AppDelegate.swift
+      - path: ActionAndVision/SceneDelegate.swift
+      - path: Resources
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zenora.servescope
+        PRODUCT_NAME: ServeScope
+        INFOPLIST_FILE: ActionAndVision/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: '1,2'
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+        SWIFT_EMIT_LOC_STRINGS: YES
+  ServeScopeUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: '16.0'
+    sources:
+      - Tests/UITests
+    dependencies:
+      - target: ActionAndVision
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zenora.servescope.uitests
+        GENERATE_INFOPLIST_FILE: YES
+  ServeScopeVideoTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: '16.0'
+    sources:
+      - Tests/VideoTests
+    dependencies:
+      - target: ActionAndVision
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zenora.servescope.videotests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/ServeScope.app/ServeScope
+        BUNDLE_LOADER: $(TEST_HOST)
+schemes:
+  ActionAndVision:
+    build:
+      targets:
+        ActionAndVision: all
+        ServeScopeUITests: [test]
+        ServeScopeVideoTests: [test]
+    test:
+      targets: [ServeScopeVideoTests, ServeScopeUITests]

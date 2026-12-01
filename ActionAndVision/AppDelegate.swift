@@ -6,16 +6,10 @@ The app's delegate object.
 */
 
 import UIKit
-import CoreData
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
 
-    func applicationDidFinishLaunching(_ application: UIApplication) {
-        // Warmup Vision pipeline. This needs to be done just once.
-        warmUpVisionPipeline()
-    }
-    
     // MARK: UISceneSession Lifecycle
 
     func application(_ application: UIApplication,

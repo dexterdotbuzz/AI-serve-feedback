@@ -1,0 +1,30 @@
+name: iOS
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install project generator
+        run: brew install xcodegen
+      - name: Test analysis behavior
+        run: swift test
+      - name: Generate project
+        run: |
+          xcodegen generate
+          git diff --exit-code -- ActionAndVision.xcodeproj
+      - name: Build and test iOS user flows
+        run: |
+          SERVE_DEVICE=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for ds in json.load(sys.stdin)["devices"].values() for d in ds if d["name"].startswith("iPhone")))')
+          xcodebuild -project ActionAndVision.xcodeproj -scheme ActionAndVision -destination "platform=iOS Simulator,id=$SERVE_DEVICE" -parallel-testing-enabled NO -resultBundlePath build/Acceptance.xcresult CODE_SIGNING_ALLOWED=NO test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iOS-acceptance
+          path: build/Acceptance.xcresult
