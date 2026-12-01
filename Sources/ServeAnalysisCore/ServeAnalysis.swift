@@ -1,4 +1,5 @@
 import Foundation
+import CoreMedia
 
 enum RacketHand: String, Codable, CaseIterable, Identifiable {
     case right, left
@@ -28,6 +29,17 @@ struct PoseFrame: Codable {
     let height: Double
     let joints: [String: PosePoint]
     var multiplePeople: Bool? = nil
+    var timestampValue: Int64? = nil
+    var timestampTimescale: Int32? = nil
+
+    var presentationTime: CMTime {
+        if let timestampValue, let timestampTimescale, timestampTimescale > 0 {
+            return CMTime(value: timestampValue, timescale: timestampTimescale)
+        }
+        guard time.isFinite, time >= 0, time < Double(Int64.max) / 1_000_000_000 else { return .invalid }
+        // Legacy reports only have seconds. Never truncate just before a frame boundary.
+        return CMTime(value: Int64(ceil(time * 1_000_000_000)), timescale: 1_000_000_000)
+    }
 
     /// Vision normalizes the two axes separately. Restore the aspect ratio before geometry.
     func point(_ name: String) -> PosePoint? {

@@ -60,11 +60,7 @@ enum VideoAnalyzer {
         composition.renderSize = size
         composition.frameDuration = CMTime(value: 1, timescale: CMTimeScale(max(15, min(60, fps.rounded()))))
         let reader = try AVAssetReader(asset: asset)
-        let output = AVAssetReaderVideoCompositionOutput(videoTracks: [track], videoSettings: [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
-        ])
-        output.videoComposition = composition
-        output.alwaysCopiesSampleData = false
+        let output = makeReaderOutput(track: track, composition: composition)
         guard reader.canAdd(output) else { throw AnalysisError.invalidVideo }
         reader.add(output)
         guard reader.startReading() else { throw reader.error ?? AnalysisError.unreadable }
@@ -78,7 +74,8 @@ enum VideoAnalyzer {
         while let sample = output.copyNextSampleBuffer() {
             try Task.checkCancellation()
             try autoreleasepool {
-                let time = CMSampleBufferGetPresentationTimeStamp(sample).seconds
+                let timestamp = CMSampleBufferGetPresentationTimeStamp(sample)
+                let time = timestamp.seconds
                 guard let image = CMSampleBufferGetImageBuffer(sample), time.isFinite else { return }
                 let handler = VNImageRequestHandler(cvPixelBuffer: image, orientation: .up, options: [:])
                 do { try handler.perform([request]) }
@@ -126,7 +123,8 @@ enum VideoAnalyzer {
                 }
                 if ambiguous { multiple += 1 }
                 let frame = PoseFrame(time: time, width: Double(CVPixelBufferGetWidth(image)),
-                                      height: Double(CVPixelBufferGetHeight(image)), joints: joints, multiplePeople: ambiguous)
+                                      height: Double(CVPixelBufferGetHeight(image)), joints: joints, multiplePeople: ambiguous,
+                                      timestampValue: timestamp.value, timestampTimescale: timestamp.timescale)
                 if frame.reach(hand) != nil && frame.elbow(hand) != nil && frame.point(hand.other.joint("Wrist")) != nil { readable += 1 }
                 frames.append(frame)
                 if frames.count % 10 == 0 { progress(min(0.9, time / duration * 0.9)) }
@@ -135,30 +133,61 @@ enum VideoAnalyzer {
         guard reader.status == .completed else { throw reader.error ?? AnalysisError.unreadable }
         try Task.checkCancellation()
         var serves = ServeDetector.detect(frames: frames, hand: hand, cameraAngle: angle)
-        let generator = AVAssetImageGenerator(asset: asset)
-        generator.appliesPreferredTrackTransform = true
-        generator.maximumSize = CGSize(width: 1200, height: 1200)
-        generator.requestedTimeToleranceBefore = CMTime(value: 1, timescale: 120)
-        generator.requestedTimeToleranceAfter = CMTime(value: 1, timescale: 120)
-        for i in serves.indices {
-            for (phase, frame) in serves[i].phases.enumerated() {
-                try Task.checkCancellation()
-                var actual = CMTime.zero
-                let image = try generator.copyCGImage(at: CMTime(seconds: frame.time, preferredTimescale: 600), actualTime: &actual)
-                // Never overlay a pose on a different instant just because a decoder sought to a keyframe.
-                guard abs(actual.seconds - frame.time) <= 0.04 else { throw AnalysisError.unreadable }
-                let imageData = CFDataCreateMutable(nil, 0)!
-                guard let destination = CGImageDestinationCreateWithData(imageData, UTType.jpeg.identifier as CFString, 1, nil) else { throw AnalysisError.unreadable }
-                CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
-                guard CGImageDestinationFinalize(destination) else { throw AnalysisError.unreadable }
-                let data = imageData as Data
-                let name = "serve-\(i)-phase-\(phase).jpg"
-                try data.write(to: folder.appendingPathComponent(name), options: .atomic)
-                serves[i].imageNames.append(name)
-            }
-        }
+        try writeEvidence(asset: asset, track: track, composition: composition, serves: &serves, folder: folder)
         progress(1)
         return SessionReport(hand: hand, cameraAngle: angle, duration: duration, analyzedFrames: frames.count,
                              readableFrames: readable, multiplePersonFrames: multiple, serves: serves)
+    }
+
+    static func writeEvidence(asset: AVAsset, track: AVAssetTrack, composition: AVVideoComposition,
+                              serves: inout [ServeEvidence], folder: URL) throws {
+        let jobs = serves.enumerated().flatMap { index, serve in
+            serve.phases.enumerated().map { (serve: index, phase: $0.offset, time: $0.element.time) }
+        }.sorted { $0.time < $1.time }
+        guard !jobs.isEmpty else { return }
+        let reader = try AVAssetReader(asset: asset)
+        let output = makeReaderOutput(track: track, composition: composition)
+        guard reader.canAdd(output) else { throw AnalysisError.unreadable }
+        reader.add(output)
+        guard reader.startReading() else { throw reader.error ?? AnalysisError.unreadable }
+        defer { reader.cancelReading() }
+        let context = CIContext(options: [.cacheIntermediates: false])
+        var names = Array(repeating: Array(repeating: "", count: 4), count: serves.count)
+        var index = 0
+        // Replay the identical composition, not an approximate seek. Only requested buffers are
+        // encoded, so memory stays bounded and every JPEG matches the analysed pixel buffer.
+        while index < jobs.count, let sample = output.copyNextSampleBuffer() {
+            try Task.checkCancellation()
+            try autoreleasepool {
+                let time = CMSampleBufferGetPresentationTimeStamp(sample).seconds
+                guard let buffer = CMSampleBufferGetImageBuffer(sample), time.isFinite else { return }
+                if time < jobs[index].time - 1e-8 { return }
+                guard abs(time - jobs[index].time) <= 1e-8 else { throw AnalysisError.unreadable }
+                let source = CIImage(cvPixelBuffer: buffer)
+                guard let image = context.createCGImage(source, from: source.extent) else { throw AnalysisError.unreadable }
+                let bytes = CFDataCreateMutable(nil, 0)!
+                guard let destination = CGImageDestinationCreateWithData(bytes, UTType.jpeg.identifier as CFString, 1, nil) else { throw AnalysisError.unreadable }
+                CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
+                guard CGImageDestinationFinalize(destination) else { throw AnalysisError.unreadable }
+                while index < jobs.count && abs(time - jobs[index].time) <= 1e-8 {
+                    let job = jobs[index]
+                    let name = "serve-\(job.serve)-phase-\(job.phase).jpg"
+                    try (bytes as Data).write(to: folder.appendingPathComponent(name), options: .atomic)
+                    names[job.serve][job.phase] = name
+                    index += 1
+                }
+            }
+        }
+        guard index == jobs.count else { throw reader.error ?? AnalysisError.unreadable }
+        for index in serves.indices { serves[index].imageNames = names[index] }
+    }
+
+    private static func makeReaderOutput(track: AVAssetTrack, composition: AVVideoComposition) -> AVAssetReaderVideoCompositionOutput {
+        let output = AVAssetReaderVideoCompositionOutput(videoTracks: [track], videoSettings: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
+        ])
+        output.videoComposition = composition
+        output.alwaysCopiesSampleData = false
+        return output
     }
 }

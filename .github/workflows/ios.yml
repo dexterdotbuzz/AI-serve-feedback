@@ -10,12 +10,17 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verify:
-    runs-on: macos-26
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Install project generator
-        run: brew install xcodegen
+      - name: Install verified XcodeGen 2.46.0
+        run: |
+          curl -fsSL https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.zip -o "$RUNNER_TEMP/xcodegen.zip"
+          printf '%s  %s\n' '4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806' "$RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/servescope-xcodegen"
+          chmod +x "$RUNNER_TEMP/servescope-xcodegen/xcodegen/bin/xcodegen"
+          echo "$RUNNER_TEMP/servescope-xcodegen/xcodegen/bin" >> "$GITHUB_PATH"
       - name: Test analysis behavior
         run: swift test
       - name: Generate project

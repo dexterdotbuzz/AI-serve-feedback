@@ -16,6 +16,7 @@ final class CoachStore: ObservableObject {
         self.root = root ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("ServeScope", isDirectory: true)
         do {
             try FileManager.default.createDirectory(at: self.root, withIntermediateDirectories: true)
+            try TemporaryReportFiles.reclaim()
             var location = self.root
             var values = URLResourceValues()
             values.isExcludedFromBackup = true
@@ -88,9 +89,27 @@ final class CoachStore: ObservableObject {
     func delete(_ report: SessionReport) {
         do {
             try FileManager.default.removeItem(at: folder(for: report))
-            let export = FileManager.default.temporaryDirectory.appendingPathComponent("ServeScope-\(report.id.uuidString).html")
-            if FileManager.default.fileExists(atPath: export.path) { try FileManager.default.removeItem(at: export) }
+            try TemporaryReportFiles.remove(TemporaryReportFiles.url(for: report.id))
             reports.removeAll { $0.id == report.id }
         } catch { self.error = "無法刪除這筆練習：\(error.localizedDescription)" }
+    }
+}
+
+enum TemporaryReportFiles {
+    static func url(for id: UUID) -> URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("ServeScope-\(id.uuidString).html")
+    }
+
+    static func remove(_ url: URL) throws {
+        if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+    }
+
+    static func reclaim() throws {
+        for url in try FileManager.default.contentsOfDirectory(at: FileManager.default.temporaryDirectory, includingPropertiesForKeys: nil) {
+            let stem = url.deletingPathExtension().lastPathComponent
+            guard url.pathExtension == "html", stem.hasPrefix("ServeScope-"),
+                  UUID(uuidString: String(stem.dropFirst("ServeScope-".count))) != nil else { continue }
+            try remove(url)
+        }
     }
 }

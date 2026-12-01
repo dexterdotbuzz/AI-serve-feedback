@@ -77,7 +77,11 @@ final class ServeScopeUITests: XCTestCase {
         for _ in 0..<8 where !app.buttons["exportReport"].isHittable { app.swipeUp() }
         app.buttons["exportReport"].tap()
         XCTAssertTrue(app.navigationBars["UIActivityContentView"].waitForExistence(timeout: 3) || app.buttons["Close"].exists || app.buttons["關閉"].exists || app.otherElements["ActivityListView"].exists)
-        app.swipeDown()
+        let close = app.buttons.matching(NSPredicate(format: "label IN %@", ["Close", "關閉", "Cancel", "取消"])).firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 3))
+        close.tap()
+        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: close)
+        XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 3), .completed)
     }
     func testDeleteHistoryRequiresConfirmationAndRemovesSession() {
         let app = app("--report-fixture")

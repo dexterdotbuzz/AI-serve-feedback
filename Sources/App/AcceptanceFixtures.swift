@@ -26,7 +26,10 @@ enum AcceptanceFixtures {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for i in 0..<4 {
             let name = "fixture-\(i).jpg"
-            let image = UIGraphicsImageRenderer(size: CGSize(width: 800, height: 600)).image { ctx in
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            format.opaque = true
+            let image = UIGraphicsImageRenderer(size: CGSize(width: 800, height: 600), format: format).image { ctx in
                 UIColor(red: 0.08, green: 0.18, blue: 0.14, alpha: 1).setFill()
                 ctx.fill(CGRect(x: 0, y: 0, width: 800, height: 600))
                 let text = "SYNTHETIC UI FIXTURE · NOT REAL ANALYSIS"

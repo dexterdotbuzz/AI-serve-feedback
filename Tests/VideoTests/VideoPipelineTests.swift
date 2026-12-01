@@ -1,4 +1,5 @@
 import AVFoundation
+import UIKit
 import XCTest
 @testable import ServeScope
 
@@ -90,6 +91,43 @@ final class VideoPipelineTests: XCTestCase {
         XCTAssertNil(store.error)
         XCTAssertFalse(FileManager.default.fileExists(atPath: video.path))
         XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: root.path).isEmpty)
+    }
+
+    @MainActor func testSharingPreservesEvidencePixelDimensions() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 320, height: 240), format: format).image { context in
+            UIColor.green.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 320, height: 240))
+        }
+        try XCTUnwrap(image.jpegData(compressionQuality: 0.85)).write(to: directory.appendingPathComponent("evidence.jpg"))
+        let frame = PoseFrame(time: 0, width: 320, height: 240, joints: [:])
+        var serve = ServeEvidence(ready: frame, trophy: frame, contact: frame, finish: frame, elbowAngle: nil, kneeAngle: nil, reachHeight: 0, confidence: 1)
+        serve.imageNames = Array(repeating: "evidence.jpg", count: 4)
+        let report = SessionReport(hand: .right, cameraAngle: .rear, duration: 1, analyzedFrames: 30, readableFrames: 30, multiplePersonFrames: 0, serves: [serve])
+        let url = try ReportExporter.export(report, folder: directory)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let html = try String(contentsOf: url, encoding: .utf8)
+        let encoded = try XCTUnwrap(html.components(separatedBy: "data:image/jpeg;base64,").dropFirst().first).prefix { $0 != "'" }
+        let data = try XCTUnwrap(Data(base64Encoded: String(encoded)))
+        let embedded = try XCTUnwrap(UIImage(data: data)?.cgImage)
+        XCTAssertEqual(embedded.width, 320)
+        XCTAssertEqual(embedded.height, 240)
+    }
+
+    @MainActor func testStartupReclaimsAbandonedShareAndPreservesUnrelatedFiles() throws {
+        let report = SessionReport(hand: .right, cameraAngle: .side, duration: 1, analyzedFrames: 30, readableFrames: 0, multiplePersonFrames: 0, serves: [])
+        let export = try ReportExporter.export(report, folder: directory)
+        let unrelated = FileManager.default.temporaryDirectory.appendingPathComponent("ServeScope-unrelated-\(UUID().uuidString).html")
+        try Data("keep this".utf8).write(to: unrelated)
+        defer {
+            try? FileManager.default.removeItem(at: export)
+            try? FileManager.default.removeItem(at: unrelated)
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: export.path))
+        _ = CoachStore(root: directory.appendingPathComponent("new-session-store"))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: export.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: unrelated.path))
     }
 
     func makeBlankVideo() async throws -> URL {

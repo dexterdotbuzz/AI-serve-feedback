@@ -14,7 +14,7 @@ The on-device heuristic adapts the upstream coaching method, not its Python/Medi
 
 ## Build
 
-Requires Xcode, an iOS 16+ SDK and [XcodeGen](https://github.com/yonaskolb/XcodeGen). App Store archives must use Apple's currently required SDK. This release was built using Xcode 27.2.
+Requires Xcode, an iOS 16+ SDK and [XcodeGen 2.46.0](https://github.com/yonaskolb/XcodeGen/releases/tag/2.46.0). CI verifies that generator's release digest; newer generators can change the serialized scheme. App Store archives must use Apple's currently required SDK. This release was built using Xcode 27.2.
 
 ```sh
 xcodegen generate

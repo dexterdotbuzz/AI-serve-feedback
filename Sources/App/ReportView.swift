@@ -104,7 +104,9 @@ struct ReportView: View {
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() }.accessibilityIdentifier("closeReport") } }
                 .onAppear { if let url = store.videoURL(for: report) { player = AVPlayer(url: url) } }
                 .onDisappear { player?.pause(); player = nil }
-                .sheet(item: $share) { ShareSheet(url: $0.url) }
+                .sheet(item: $share) { file in
+                    ShareSheet(url: file.url).onDisappear { try? TemporaryReportFiles.remove(file.url) }
+                }
                 .alert("無法匯出報告", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
                     Button("知道了", role: .cancel) { store.error = nil }
                 } message: { Text(store.error ?? "") }
@@ -128,7 +130,7 @@ struct ReportView: View {
                         ForEach(Array(serve.phases.enumerated()), id: \.offset) { phase, frame in
                             Button {
                                 player?.pause()
-                                player?.seek(to: CMTime(seconds: frame.time, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+                                player?.seek(to: frame.presentationTime, toleranceBefore: .zero, toleranceAfter: .zero)
                             } label: {
                                 VStack(alignment: .leading, spacing: 6) {
                                     if phase < serve.imageNames.count,
@@ -197,7 +199,7 @@ struct ShareSheet: UIViewControllerRepresentable {
     let url: URL
     func makeUIViewController(context: Context) -> UIActivityViewController {
         let controller = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-        controller.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: url) }
+        controller.completionWithItemsHandler = { _, _, _, _ in try? TemporaryReportFiles.remove(url) }
         return controller
     }
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
@@ -212,7 +214,10 @@ enum ReportExporter {
             for (phase, name) in serve.imageNames.enumerated() where phase < serve.phases.count {
                 guard let image = UIImage(contentsOfFile: folder.appendingPathComponent(name).path) else { throw AnalysisError.unreadable }
                 let frame = serve.phases[phase]
-                let renderer = UIGraphicsImageRenderer(size: image.size)
+                let format = UIGraphicsImageRendererFormat()
+                format.scale = 1
+                format.opaque = true
+                let renderer = UIGraphicsImageRenderer(size: image.size, format: format)
                 let annotated = renderer.image { render in
                     image.draw(at: .zero)
                     for (a, b) in Skeleton.bones {
@@ -236,7 +241,7 @@ enum ReportExporter {
         }
         html += "<h2>判讀限制</h2>" + report.limitations.map { "<p>\($0)</p>" }.joined()
         html += "<small>Rate My Tennis (MIT) 發球檢查點 + Apple Vision 2D 骨架。練習輔助，不取代現場教練或醫療建議。ServeScope \(report.methodVersion)</small></html>"
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("ServeScope-\(report.id.uuidString).html")
+        let url = TemporaryReportFiles.url(for: report.id)
         try Data(html.utf8).write(to: url, options: .atomic)
         return url
     }

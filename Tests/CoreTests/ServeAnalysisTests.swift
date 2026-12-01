@@ -139,6 +139,17 @@ final class ServeAnalysisTests: XCTestCase {
         XCTAssertEqual(copy.serves.first?.contact.time, report.serves.first?.contact.time)
     }
 
+    func testExactVideoTimestampSurvivesPersistenceAndLegacySeekNeverTruncates() throws {
+        let exact = PoseFrame(time: 11.0 / 30, width: 320, height: 240, joints: [:], timestampValue: 220, timestampTimescale: 600)
+        let copy = try JSONDecoder().decode(PoseFrame.self, from: JSONEncoder().encode(exact))
+        XCTAssertEqual(copy.presentationTime.value, 220)
+        XCTAssertEqual(copy.presentationTime.timescale, 600)
+        for index in 1..<100 {
+            let legacy = PoseFrame(time: Double(index) / 30, width: 320, height: 240, joints: [:])
+            XCTAssertGreaterThanOrEqual(legacy.presentationTime.seconds, Double(index) / 30)
+        }
+    }
+
     func makeReport(_ serves: [ServeEvidence]) -> SessionReport {
         SessionReport(hand: .right, cameraAngle: .rear, duration: 9, analyzedFrames: 270, readableFrames: 250, multiplePersonFrames: 0, serves: serves)
     }
