@@ -111,13 +111,13 @@ struct ServeScopeView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Label("APPLE VISION · 裝置內分析", systemImage: "lock.shield").font(.caption.weight(.semibold)).foregroundStyle(CourtStyle.accent)
                 Text("看懂每一次\n向上的力量。")
-                    .font(.system(size: 42, weight: .bold, design: .rounded)).minimumScaleFactor(0.7)
+                    .font(.system(size: 36, weight: .bold, design: .rounded)).minimumScaleFactor(0.7)
                     .fixedSize(horizontal: false, vertical: true)
                 Text("帶上一段發球影片。從準備到隨揮，\n用自己的動作畫面，找到下一步。")
                     .font(.body).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                courtIllustration.frame(height: 132).accessibilityHidden(true)
+                courtIllustration.frame(height: 112).accessibilityHidden(true)
             }
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 16) {
                 Label("先確認你的拍攝設定", systemImage: "slider.horizontal.3").font(.headline)
                 VStack(alignment: .leading, spacing: 8) {
                     Text("持拍手").font(.subheadline).foregroundStyle(.secondary)
@@ -173,8 +173,8 @@ struct ServeScopeView: View {
                         Text("先看見，再進步。").font(.title3.weight(.semibold))
                     }
                     Spacer()
-                    Image(systemName: "figure.tennis").font(.system(size: 72, weight: .light)).foregroundStyle(CourtStyle.accent)
-                }.padding(40)
+                    Image(systemName: "figure.tennis").font(.system(size: 60, weight: .light)).foregroundStyle(CourtStyle.accent)
+                }.padding(24)
             }
         }
     }
