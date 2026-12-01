@@ -188,7 +188,9 @@ struct SkeletonOverlay: View {
                 context.stroke(path, with: .color(racketArm ? .orange : CourtStyle.accent), lineWidth: 2)
             }
             for point in frame.joints.values where point.confidence >= 0.5 {
-                context.fill(Path(ellipseIn: CGRect(x: point.x * size.width - 2, y: (1 - point.y) * size.height - 2, width: 4, height: 4)), with: .color(.white))
+                let x = CGFloat(point.x) * size.width
+                let y = CGFloat(1 - point.y) * size.height
+                context.fill(Path(ellipseIn: CGRect(x: x - 2, y: y - 2, width: 4, height: 4)), with: .color(.white))
             }
         }.allowsHitTesting(false).accessibilityHidden(true)
     }
