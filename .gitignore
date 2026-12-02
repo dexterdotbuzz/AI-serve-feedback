@@ -4,6 +4,12 @@
 
 # Finder
 .DS_Store
+.build/
+build/
+*.xcarchive
+*.ipa
+*.xcresult
+.swiftpm/
 
 # Xcode - User files
 xcuserdata/

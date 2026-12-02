@@ -1,0 +1,122 @@
+import XCTest
+
+final class ServeScopeUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+    }
+    func app(_ flags: String...) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting"] + flags
+        app.launch()
+        return app
+    }
+    func testHomeAndHandAndCameraAngleSettings() {
+        let app = app()
+        XCTAssertTrue(app.buttons["importPhotos"].waitForExistence(timeout: 5))
+        app.segmentedControls["hand"].buttons["左手"].tap()
+        XCTAssertTrue(app.segmentedControls["hand"].buttons["左手"].isSelected)
+        app.segmentedControls["angle"].buttons["後方"].tap()
+        XCTAssertTrue(app.staticTexts["後方可看伸展高度；膝角、肘角建議會略過。"].exists)
+        attach("home", app)
+    }
+    func testHistoryEmptyAndReturnToAnalysis() {
+        let app = app()
+        app.buttons["historyTab"].tap()
+        XCTAssertTrue(app.staticTexts["你的第一份紀錄，從一段影片開始。"].waitForExistence(timeout: 3))
+        attach("history-empty", app)
+        app.buttons["開始分析"].tap()
+        XCTAssertTrue(app.buttons["importPhotos"].waitForExistence(timeout: 3))
+    }
+    func testAboutAndPrivacy() {
+        let app = app()
+        app.buttons["about"].tap()
+        XCTAssertTrue(app.staticTexts["你的資料，由你掌握。"].waitForExistence(timeout: 3))
+        attach("privacy", app)
+        app.buttons["完成"].tap()
+        XCTAssertTrue(app.buttons["importPhotos"].waitForExistence(timeout: 3))
+    }
+    func testPhotoPickerCanBeCancelledAndOpenedAgain() {
+        let app = app()
+        revealHomeControl(app.buttons["importPhotos"], in: app)
+        for _ in 0..<2 {
+            app.buttons["importPhotos"].tap()
+            let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "取消"])).firstMatch
+            XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+            cancel.tap()
+            XCTAssertTrue(app.buttons["importPhotos"].waitForExistence(timeout: 3))
+        }
+    }
+    func testSimulatorCameraErrorIsRecoverable() {
+        #if targetEnvironment(simulator)
+        let app = app()
+        revealHomeControl(app.buttons["record"], in: app)
+        app.buttons["record"].tap()
+        XCTAssertTrue(app.alerts["請再試一次"].waitForExistence(timeout: 3))
+        app.alerts.buttons["知道了"].tap()
+        XCTAssertTrue(app.buttons["record"].exists)
+        #endif
+    }
+    func testLandscapeSettingsRemainUsable() {
+        let app = app()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        revealHomeControl(app.segmentedControls["hand"], in: app)
+        app.segmentedControls["hand"].buttons["左手"].tap()
+        XCTAssertTrue(app.segmentedControls["hand"].buttons["左手"].isSelected)
+        attach("landscape", app)
+    }
+    func testEvidenceReportAndExport() {
+        let app = app("--report-fixture")
+        app.buttons["historyTab"].tap()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "次可讀發球")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["reportQuality"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["初步觀察・再錄幾球更完整"].exists)
+        app.swipeUp()
+        attach("evidence-synthetic", app)
+        for _ in 0..<8 where !app.buttons["exportReport"].isHittable { app.swipeUp() }
+        app.buttons["exportReport"].tap()
+        XCTAssertTrue(app.navigationBars["UIActivityContentView"].waitForExistence(timeout: 3) || app.buttons["Close"].exists || app.buttons["關閉"].exists || app.otherElements["ActivityListView"].exists)
+        let close = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label IN[c] %@", "header.closeButton", ["Close", "關閉", "Cancel", "取消"])).firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 3))
+        close.tap()
+        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: close)
+        XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 3), .completed)
+    }
+    func testDeleteHistoryRequiresConfirmationAndRemovesSession() {
+        let app = app("--report-fixture")
+        app.buttons["historyTab"].tap()
+        app.buttons["刪除這次練習"].tap()
+        app.buttons["刪除裝置上的練習資料"].tap()
+        XCTAssertTrue(app.staticTexts["你的第一份紀錄，從一段影片開始。"].waitForExistence(timeout: 3))
+    }
+    func testNoServeResultExplainsRetake() {
+        let app = app("--empty-report-fixture")
+        app.buttons["historyTab"].tap()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "次可讀發球")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["這次先調整拍攝方式"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["還沒有足夠的發球證據"].exists)
+        attach("no-serve", app)
+    }
+    private func attach(_ name: String, _ app: XCUIApplication) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+    private func revealHomeControl(_ target: XCUIElement, in app: XCUIApplication) {
+        XCTAssertTrue(target.waitForExistence(timeout: 5))
+        let scroll = app.scrollViews.firstMatch
+        let top: CGFloat = app.frame.height > app.frame.width ? 72 : 12
+        for _ in 0..<12 {
+            let bottom = app.buttons["analysisTab"].frame.minY - 8
+            if target.frame.minY >= top && target.frame.maxY <= bottom { return }
+            let offset: CGFloat = target.frame.maxY > bottom
+                ? -min(120, max(40, target.frame.maxY - bottom + 16))
+                : min(120, max(40, top - target.frame.minY + 16))
+            let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: offset)))
+        }
+        XCTFail("Control never became visible inside the scroll viewport")
+    }
+}

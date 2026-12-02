@@ -1,0 +1,45 @@
+#if DEBUG
+import SwiftUI
+
+/// Synthetic UI fixtures are opt-in in Debug and never included in an App Store build.
+enum AcceptanceFixtures {
+    @MainActor static func makeStore() -> CoachStore {
+        let args = ProcessInfo.processInfo.arguments
+        guard args.contains("--uitesting") else { return CoachStore() }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("ServeScope-UITests")
+        try? FileManager.default.removeItem(at: root)
+        let store = CoachStore(root: root)
+        guard args.contains("--report-fixture") || args.contains("--empty-report-fixture") else { return store }
+        let joints: [String: PosePoint] = [
+            "rightShoulder": .init(x: 0.6, y: 0.6), "leftShoulder": .init(x: 0.42, y: 0.6),
+            "rightHip": .init(x: 0.6, y: 0.38), "leftHip": .init(x: 0.42, y: 0.38),
+            "rightElbow": .init(x: 0.64, y: 0.76), "rightWrist": .init(x: 0.68, y: 0.92),
+            "leftElbow": .init(x: 0.35, y: 0.73), "leftWrist": .init(x: 0.35, y: 0.87),
+            "rightKnee": .init(x: 0.66, y: 0.25), "leftKnee": .init(x: 0.48, y: 0.25),
+            "rightAnkle": .init(x: 0.6, y: 0.08), "leftAnkle": .init(x: 0.42, y: 0.08)
+        ]
+        let frames = [0.2, 0.8, 1.2, 1.7].map { PoseFrame(time: $0, width: 800, height: 600, joints: joints) }
+        let serve = ServeEvidence(ready: frames[0], trophy: frames[1], contact: frames[2], finish: frames[3], elbowAngle: 172, kneeAngle: 148, reachHeight: 2.1, confidence: 0.88)
+        var report = SessionReport(hand: .right, cameraAngle: .side, duration: 12, analyzedFrames: 360, readableFrames: 320,
+                                   multiplePersonFrames: 0, serves: args.contains("--empty-report-fixture") ? [] : [serve])
+        let folder = store.folder(for: report)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for i in 0..<4 {
+            let name = "fixture-\(i).jpg"
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            format.opaque = true
+            let image = UIGraphicsImageRenderer(size: CGSize(width: 800, height: 600), format: format).image { ctx in
+                UIColor(red: 0.08, green: 0.18, blue: 0.14, alpha: 1).setFill()
+                ctx.fill(CGRect(x: 0, y: 0, width: 800, height: 600))
+                let text = "SYNTHETIC UI FIXTURE · NOT REAL ANALYSIS"
+                text.draw(at: CGPoint(x: 24, y: 24), withAttributes: [.font: UIFont.systemFont(ofSize: 20), .foregroundColor: UIColor.white])
+            }
+            try? image.jpegData(compressionQuality: 0.9)?.write(to: folder.appendingPathComponent(name))
+            if !report.serves.isEmpty { report.serves[0].imageNames.append(name) }
+        }
+        store.reports = [report]
+        return store
+    }
+}
+#endif
