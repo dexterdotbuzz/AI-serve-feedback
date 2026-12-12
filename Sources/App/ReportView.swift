@@ -133,7 +133,7 @@ struct ReportView: View {
                         stage = item
                     } label: {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(item.title).font(.subheadline.weight(.semibold))
+                            Text(item == .drive ? "下沉與蹬伸" : item.title).font(.subheadline.weight(.semibold))
                             Text(item.frameIndex == nil || report.serves.isEmpty ? "教學" : "可回看")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
@@ -147,15 +147,21 @@ struct ReportView: View {
                     .accessibilityIdentifier("stage-\(item.id)")
                 }
             }
-            Text(stage.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-            if stage.frameIndex != nil && !report.serves.isEmpty {
-                Picker("球次", selection: $shot) {
-                    ForEach(report.serves.indices, id: \.self) { index in
-                        Text("第 \(index + 1) 球").tag(index)
+            let headingLayout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(spacing: 8))
+            headingLayout {
+                Text(stage.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if stage.frameIndex != nil && !report.serves.isEmpty {
+                    Picker("球次", selection: $shot) {
+                        ForEach(report.serves.indices, id: \.self) { index in
+                            Text("第 \(index + 1) 球").tag(index)
+                        }
                     }
+                    .pickerStyle(.menu)
+                    .accessibilityIdentifier("reportShot")
                 }
-                .pickerStyle(.menu)
-                .accessibilityIdentifier("reportShot")
             }
             comparison(stage, at: shot)
             if let evidence = coaching.evidence(for: stage, at: shot) {
