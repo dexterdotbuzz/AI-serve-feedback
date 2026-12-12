@@ -44,7 +44,8 @@ struct TeachingPose: View {
             let p = pose
             let scale = min(size.width / 160, size.height / 184)
             func point(_ p: CGPoint) -> CGPoint {
-                let x = hand == .left ? p.x : 160 - p.x
+                // The base pose faces image-right, with the right shoulder nearest the racket-side camera.
+                let x = hand == .right ? p.x : 160 - p.x
                 return CGPoint(x: (size.width - 160 * scale) / 2 + x * scale,
                                y: (size.height - 184 * scale) / 2 + p.y * scale)
             }
