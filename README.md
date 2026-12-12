@@ -2,7 +2,7 @@
 
 An offline iPhone/iPad serve coach, extending [AI-serve-feedback](https://github.com/ChristianCadisch/AI-serve-feedback) with evidence rules and serve checkpoints from [Rate My Tennis](https://github.com/dukesky/rate-my-tennis-skill).
 
-Import a video from Photos or Files, or record up to three minutes. Choose the racket hand and camera angle, then review four phases with skeleton evidence, quarter/half-speed replay, focused drills, local history and a self-contained HTML report. The interface is Traditional Chinese. No account or analysis server is needed.
+Import a video from Photos or Files, or record up to three minutes. Choose the racket hand and camera angle, then review the next-ball cue, six illustrated teaching stages, and a same-view retest plan. Four stages can link to your own evidence frames and quarter/half-speed replay. The offline HTML report includes the indicated serve and timestamp for each observation. The interface is Traditional Chinese. No account or analysis server is needed.
 
 ## Analysis and limits
 

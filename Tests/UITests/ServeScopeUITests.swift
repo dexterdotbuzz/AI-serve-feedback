@@ -72,9 +72,23 @@ final class ServeScopeUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "次可讀發球")).firstMatch.tap()
         XCTAssertTrue(app.staticTexts["reportQuality"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["初步觀察・再錄幾球更完整"].exists)
-        app.swipeUp()
-        attach("evidence-synthetic", app)
-        for _ in 0..<8 where !app.buttons["exportReport"].isHittable { app.swipeUp() }
+        XCTAssertTrue(app.staticTexts["讓持拍手向上有空間"].exists)
+        XCTAssertTrue(app.staticTexts["拋穩，往上伸。"].exists)
+        attach("report-summary-synthetic", app)
+        let tabs = app.segmentedControls["reportPages"]
+        tabs.buttons["六姿勢對照"].tap()
+        XCTAssertTrue(app.staticTexts["第 2 球 · 4.20 秒"].waitForExistence(timeout: 3))
+        attach("report-comparison-synthetic", app)
+        app.buttons["reportShot"].tap()
+        app.buttons["第 1 球"].tap()
+        XCTAssertTrue(app.staticTexts["第 1 球 · 1.20 秒"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["向上伸展的畫面裡，持拍手肘看起來仍偏彎。"].exists)
+        app.buttons["stage-toss"].tap()
+        XCTAssertTrue(app.staticTexts["尚未自動定位"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["reportShot"].exists)
+        tabs.buttons["練習與回測"].tap()
+        XCTAssertTrue(app.staticTexts["下次用同一個角度回拍"].waitForExistence(timeout: 3))
+        attach("report-practice-synthetic", app)
         app.buttons["exportReport"].tap()
         XCTAssertTrue(app.navigationBars["UIActivityContentView"].waitForExistence(timeout: 3) || app.buttons["Close"].exists || app.buttons["關閉"].exists || app.otherElements["ActivityListView"].exists)
         let close = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label IN[c] %@", "header.closeButton", ["Close", "關閉", "Cancel", "取消"])).firstMatch
@@ -82,6 +96,9 @@ final class ServeScopeUITests: XCTestCase {
         close.tap()
         let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: close)
         XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 3), .completed)
+        app.buttons["reportRetest"].tap()
+        XCTAssertTrue(app.segmentedControls["hand"].buttons["左手"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.segmentedControls["hand"].buttons["左手"].isSelected)
     }
     func testDeleteHistoryRequiresConfirmationAndRemovesSession() {
         let app = app("--report-fixture")
