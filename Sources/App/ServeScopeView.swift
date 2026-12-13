@@ -74,7 +74,7 @@ struct ServeScopeView: View {
             }
             .sheet(isPresented: $about) { AboutView() }
             .sheet(item: $store.selectedReport) { report in
-                ReportView(report: report, store: store)
+                ReportView(report: report, store: store) { history = false }
             }
             .alert("請再試一次", isPresented: Binding(get: { store.error != nil && store.selectedReport == nil }, set: { if !$0 { store.error = nil } })) {
                 Button("知道了", role: .cancel) { store.error = nil }

@@ -115,6 +115,30 @@ final class VideoPipelineTests: XCTestCase {
         XCTAssertEqual(embedded.height, 240)
     }
 
+    @MainActor func testSharedCoachingPointsToTheBallThatTriggeredTheTip() throws {
+        let first = PoseFrame(time: 1, width: 320, height: 240, joints: [:])
+        let second = PoseFrame(time: 4, width: 320, height: 240, joints: [:])
+        let normal = ServeEvidence(ready: first, trophy: first, contact: first, finish: first,
+                                   elbowAngle: 172, kneeAngle: 145, reachHeight: 1.9, confidence: 0.88)
+        let bent = ServeEvidence(ready: second, trophy: second, contact: second, finish: second,
+                                 elbowAngle: 145, kneeAngle: 145, reachHeight: 1.9, confidence: 0.6)
+        let third = PoseFrame(time: 7, width: 320, height: 240, joints: [:])
+        let alsoBent = ServeEvidence(ready: third, trophy: third, contact: third, finish: third,
+                                     elbowAngle: 151, kneeAngle: 145, reachHeight: 1.9, confidence: 0.6)
+        let report = SessionReport(hand: .left, cameraAngle: .side, duration: 8, analyzedFrames: 30,
+                                   readableFrames: 30, multiplePersonFrames: 0, serves: [normal, bent, alsoBent])
+        let url = try ReportExporter.export(report, folder: directory)
+        defer { try? TemporaryReportFiles.remove(url) }
+        let html = try String(contentsOf: url, encoding: .utf8)
+        XCTAssertTrue(html.contains("片段提示・待確認"))
+        XCTAssertTrue(html.contains("href='#evidence-reach-2'>第 2 球 · 4.00 秒"))
+        XCTAssertTrue(html.contains("id='evidence-reach-2'"))
+        XCTAssertTrue(html.contains("href='#evidence-reach-3'>第 3 球 · 7.00 秒"))
+        XCTAssertTrue(html.contains("<details id='evidence-reach-3' open>"))
+        XCTAssertFalse(html.contains("href='#evidence-reach-1'"))
+        XCTAssertTrue(html.contains("教學階段 · 尚無自動定位"))
+    }
+
     @MainActor func testStartupReclaimsAbandonedShareAndPreservesUnrelatedFiles() throws {
         let report = SessionReport(hand: .right, cameraAngle: .side, duration: 1, analyzedFrames: 30, readableFrames: 0, multiplePersonFrames: 0, serves: [])
         let export = try ReportExporter.export(report, folder: directory)

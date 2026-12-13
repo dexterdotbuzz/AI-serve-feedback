@@ -19,9 +19,12 @@ enum AcceptanceFixtures {
             "rightAnkle": .init(x: 0.6, y: 0.08), "leftAnkle": .init(x: 0.42, y: 0.08)
         ]
         let frames = [0.2, 0.8, 1.2, 1.7].map { PoseFrame(time: $0, width: 800, height: 600, joints: joints) }
-        let serve = ServeEvidence(ready: frames[0], trophy: frames[1], contact: frames[2], finish: frames[3], elbowAngle: 172, kneeAngle: 148, reachHeight: 2.1, confidence: 0.88)
-        var report = SessionReport(hand: .right, cameraAngle: .side, duration: 12, analyzedFrames: 360, readableFrames: 320,
-                                   multiplePersonFrames: 0, serves: args.contains("--empty-report-fixture") ? [] : [serve])
+        var serve = ServeEvidence(ready: frames[0], trophy: frames[1], contact: frames[2], finish: frames[3], elbowAngle: 172, kneeAngle: 148, reachHeight: 2.1, confidence: 0.88)
+        let later = frames.map { PoseFrame(time: $0.time + 3, width: $0.width, height: $0.height, joints: $0.joints) }
+        var bent = ServeEvidence(ready: later[0], trophy: later[1], contact: later[2], finish: later[3],
+                                 elbowAngle: 145, kneeAngle: 148, reachHeight: 1.8, confidence: 0.62)
+        var report = SessionReport(hand: .left, cameraAngle: .side, duration: 12, analyzedFrames: 360, readableFrames: 320,
+                                   multiplePersonFrames: 0, serves: [])
         let folder = store.folder(for: report)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for i in 0..<4 {
@@ -36,8 +39,10 @@ enum AcceptanceFixtures {
                 text.draw(at: CGPoint(x: 24, y: 24), withAttributes: [.font: UIFont.systemFont(ofSize: 20), .foregroundColor: UIColor.white])
             }
             try? image.jpegData(compressionQuality: 0.9)?.write(to: folder.appendingPathComponent(name))
-            if !report.serves.isEmpty { report.serves[0].imageNames.append(name) }
+            serve.imageNames.append(name)
+            bent.imageNames.append(name)
         }
+        if !args.contains("--empty-report-fixture") { report.serves = [serve, bent] }
         store.reports = [report]
         return store
     }
