@@ -4,6 +4,8 @@ An offline iPhone/iPad serve coach, extending [AI-serve-feedback](https://github
 
 Import a video from Photos or Files, or record up to three minutes. Choose the racket hand and camera angle, then scroll through each readable serve with its notes, four evidence frames and bounded original-video replay at normal, half or quarter speed. Compare past sessions when the hand, camera angle and evidence quality match. The offline HTML report groups observations and timestamps by serve. The interface is Traditional Chinese. No account or analysis server is needed.
 
+Open 真人對照 on a serve card to compare its phase with Jessica Pegula's serve video or Guillaume Rufin's available stills. Each side displays its camera view and racket hand. The phase guidance describes what to try in practice. The reference media plays offline and is distributed under CC BY-SA 4.0. See [source and attribution details](Resources/AthleteReferences/Attribution.txt).
+
 ## Analysis and limits
 
 The original sample treated any raised right wrist as a serve and measured forearm inclination as an elbow angle. The active app now requires a temporal preparation → trophy → fast upward reach → follow-through cycle. Shoulder–elbow–wrist angles restore image aspect ratio before calculation. Missing/low-confidence joints and multi-person frames are unavailable, never zero-filled.

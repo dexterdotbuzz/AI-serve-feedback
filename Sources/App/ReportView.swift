@@ -8,6 +8,7 @@ struct ReportView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var replay: ReportReplay?
+    @State private var comparison: ServeReferenceSelection?
     @State private var share: ShareFile?
 
     private var coaching: ReportCoaching { ReportCoaching(report: report) }
@@ -51,6 +52,9 @@ struct ReportView: View {
                 }
             }
             .sheet(item: $replay) { ReportReplayView(replay: $0) }
+            .sheet(item: $comparison) { selection in
+                ServeReferenceView(selection: selection, coaching: coaching, folder: store.folder(for: report))
+            }
             .sheet(item: $share) { file in
                 ShareSheet(url: file.url).onDisappear { try? TemporaryReportFiles.remove(file.url) }
             }
@@ -88,6 +92,10 @@ struct ReportView: View {
         let tips = coaching.tips(at: index)
         let highlighted = tips.first?.stage ?? .reach
         let segment = ServeReplaySegment(serve: serve)
+        let video = replayURL
+        let actions = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 8))
         return VStack(alignment: .leading, spacing: 11) {
             HStack(alignment: .firstTextBaseline) {
                 Text("第 \(index + 1) 球").font(.title3.bold()).accessibilityAddTraits(.isHeader)
@@ -105,17 +113,28 @@ struct ReportView: View {
                 Text("本次沒有對這球標出調整重點。").font(.subheadline).foregroundStyle(.secondary)
             }
             evidenceFrame(coaching, stage: highlighted, index: index, height: 156)
-            if let url = replayURL, let segment {
+            actions {
+                if let video, let segment {
+                    Button {
+                        replay = ReportReplay(url: video, segment: segment, title: "第 \(index + 1) 球原片")
+                    } label: {
+                        Label("播放第 \(index + 1) 球", systemImage: "play.fill")
+                            .frame(minHeight: 32)
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("playServe-\(index + 1)")
+                }
                 Button {
-                    replay = ReportReplay(url: url, segment: segment, number: index + 1)
+                    comparison = ServeReferenceSelection(index: index, stage: highlighted)
                 } label: {
-                    Label("播放第 \(index + 1) 球", systemImage: "play.fill")
-                        .frame(minHeight: 30)
+                    Label("真人對照", systemImage: "rectangle.split.2x1")
+                        .frame(minHeight: 32)
                 }
                 .buttonStyle(.bordered)
-                .accessibilityIdentifier("playServe-\(index + 1)")
-            } else {
-                Text(replayURL == nil ? "原片已無法取得，可回看儲存的影格。" : "這球的片段時間無法定位。")
+                .accessibilityIdentifier("compareServe-\(index + 1)")
+            }
+            if video == nil || segment == nil {
+                Text(video == nil ? "原片已無法取得，可回看儲存的影格。" : "這球的片段時間無法定位。")
                     .font(.caption).foregroundStyle(.secondary)
             }
             DisclosureGroup("查看四階段影格") {
@@ -173,24 +192,8 @@ struct ReportView: View {
     }
 
     private func evidenceFrame(_ model: ReportCoaching, stage: ServeStage, index: Int, height: CGFloat) -> some View {
-        let evidence = model.evidence(for: stage, at: index)
-        let image = evidence?.imageName.flatMap {
-            UIImage(contentsOfFile: store.folder(for: model.report).appendingPathComponent($0).path)
-        }
-        return VStack(alignment: .leading, spacing: 5) {
-            if let evidence, let image {
-                Image(uiImage: image).resizable().aspectRatio(contentMode: .fit)
-                    .overlay { SkeletonOverlay(frame: evidence.frame, hand: model.report.hand) }
-                    .frame(maxWidth: .infinity, maxHeight: height)
-                    .clipShape(RoundedRectangle(cornerRadius: 9))
-                    .accessibilityHidden(true)
-            }
-            if let evidence {
-                Text("\(stage.title) · \(evidence.frame.time.formatted(.number.precision(.fractionLength(2)))) 秒")
-                    .font(.caption).monospacedDigit().foregroundStyle(.secondary)
-                if image == nil { Text("影格未儲存").font(.caption).foregroundStyle(.secondary) }
-            }
-        }
+        ReportEvidenceFrame(evidence: model.evidence(for: stage, at: index), folder: store.folder(for: model.report),
+                            hand: model.report.hand, stage: stage, height: height)
     }
 
     private var technicalDetails: some View {
@@ -225,20 +228,48 @@ struct ReportView: View {
     }
 }
 
-private struct ReportReplay: Identifiable {
-    let id = UUID()
-    let url: URL
-    let segment: ServeReplaySegment
-    let number: Int
+struct ReportEvidenceFrame: View {
+    let evidence: (frame: PoseFrame, imageName: String?)?
+    let folder: URL
+    let hand: RacketHand
+    let stage: ServeStage
+    let height: CGFloat
+
+    var body: some View {
+        let image = evidence?.imageName.flatMap { UIImage(contentsOfFile: folder.appendingPathComponent($0).path) }
+        VStack(alignment: .leading, spacing: 5) {
+            if let evidence, let image {
+                Image(uiImage: image).resizable().aspectRatio(contentMode: .fit)
+                    .overlay { SkeletonOverlay(frame: evidence.frame, hand: hand) }
+                    .frame(maxWidth: .infinity, maxHeight: height)
+                    .clipShape(RoundedRectangle(cornerRadius: 9))
+                    .accessibilityHidden(true)
+            }
+            if let evidence {
+                Text("\(stage.title) · \(evidence.frame.time.formatted(.number.precision(.fractionLength(2)))) 秒")
+                    .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                if image == nil { Text("影格未儲存").font(.caption).foregroundStyle(.secondary) }
+            }
+        }
+    }
 }
 
-private struct ReportReplayView: View {
+struct ReportReplay: Identifiable {
+    let id = UUID()
+    let url: URL
+    let segment: ServeReplaySegment?
+    let title: String
+}
+
+struct ReportReplayView: View {
     let replay: ReportReplay
     @Environment(\.dismiss) private var dismiss
     @State private var player: AVPlayer?
     @State private var failed = false
     @State private var seeking = false
     @State private var playbackRate: Float = 1
+
+    private var start: CMTime { replay.segment?.start ?? .zero }
 
     var body: some View {
         NavigationStack {
@@ -256,25 +287,26 @@ private struct ReportReplayView: View {
                     Button("從頭重播") { play(player, at: playbackRate, fromStart: true) }
                         .disabled(seeking).padding(.bottom)
                 } else if failed {
-                    Label("無法播放這球的原片", systemImage: "exclamationmark.circle")
+                    Label("無法播放這段影片", systemImage: "exclamationmark.circle")
                 } else {
-                    ProgressView("正在定位原片")
+                    ProgressView("正在準備影片")
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(CourtStyle.background)
-            .navigationTitle("第 \(replay.number) 球原片")
+            .navigationTitle(replay.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("完成") { dismiss() } }
             .task {
                 let asset = AVURLAsset(url: replay.url)
                 do {
                     let duration = try await asset.load(.duration)
-                    guard duration.isNumeric, replay.segment.end <= duration,
+                    let end = replay.segment?.end ?? duration
+                    guard duration.isNumeric, end > start, end <= duration,
                           try await asset.load(.isPlayable) else { failed = true; return }
                     try Task.checkCancellation()
                     let item = AVPlayerItem(asset: asset)
-                    item.forwardPlaybackEndTime = replay.segment.end
+                    item.forwardPlaybackEndTime = end
                     let active = AVPlayer(playerItem: item)
                     player = active
                     play(active, at: 1, fromStart: true)
@@ -293,12 +325,13 @@ private struct ReportReplayView: View {
     private func play(_ active: AVPlayer, at rate: Float, fromStart: Bool = false) {
         playbackRate = rate
         let now = active.currentTime()
-        guard fromStart || now < replay.segment.start || now >= replay.segment.end else {
+        let end = active.currentItem?.forwardPlaybackEndTime ?? .positiveInfinity
+        guard fromStart || now < start || now >= end else {
             active.playImmediately(atRate: rate)
             return
         }
         seeking = true
-        active.seek(to: replay.segment.start, toleranceBefore: .zero, toleranceAfter: .zero) { finished in
+        active.seek(to: start, toleranceBefore: .zero, toleranceAfter: .zero) { finished in
             Task { @MainActor in
                 guard player === active else { return }
                 seeking = false

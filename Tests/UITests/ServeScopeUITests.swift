@@ -113,6 +113,54 @@ final class ServeScopeUITests: XCTestCase {
         XCTAssertTrue(app.segmentedControls["hand"].buttons["左手"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.segmentedControls["hand"].buttons["左手"].isSelected)
     }
+    func testAthleteReferenceFollowsTheSelectedServe() {
+        let app = app("--report-fixture")
+        app.buttons["historyTab"].tap()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "次可讀發球")).firstMatch.tap()
+
+        let first = app.buttons["compareServe-1"]
+        for _ in 0..<6 where !first.isHittable { app.swipeUp() }
+        XCTAssertTrue(first.isHittable)
+        first.tap()
+        let firstComparison = app.navigationBars["第 1 球 · 真人對照"]
+        XCTAssertTrue(firstComparison.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["獎盃蓄力 · 0.80 秒"].exists)
+        XCTAssertTrue(app.images["reference-pegula-trophy"].exists)
+        firstComparison.buttons["完成"].tap()
+
+        let second = app.buttons["compareServe-2"]
+        for _ in 0..<6 where !second.isHittable { app.swipeUp() }
+        XCTAssertTrue(second.isHittable)
+        second.tap()
+
+        let comparison = app.navigationBars["第 2 球 · 真人對照"]
+        XCTAssertTrue(comparison.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["向上伸展 · 4.20 秒"].exists)
+        XCTAssertTrue(app.staticTexts["左手持拍 · 持拍側面"].exists)
+        XCTAssertTrue(app.staticTexts["右手持拍 · 高位斜側"].exists)
+        XCTAssertTrue(app.images["reference-pegula-reach"].exists)
+        attach("athlete-pegula-comparison-synthetic-user", app)
+
+        app.buttons["playAthleteReference"].tap()
+        let replay = app.navigationBars["Jessica Pegula 發球示範"]
+        XCTAssertTrue(replay.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["從頭重播"].waitForExistence(timeout: 8))
+        app.buttons["以 0.25 倍速度播放"].tap()
+        replay.buttons["完成"].tap()
+        XCTAssertTrue(comparison.waitForExistence(timeout: 3))
+
+        app.segmentedControls["referenceAthlete"].buttons["Guillaume Rufin"].tap()
+        XCTAssertTrue(app.images["reference-rufin-reach"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["playAthleteReference"].exists)
+        app.buttons["referenceStage"].tap()
+        app.buttons["準備"].tap()
+        XCTAssertTrue(app.staticTexts["準備 · 3.20 秒"].exists)
+        XCTAssertTrue(app.staticTexts["Rufin 的連拍從蓄力開始。準備動作可切換到 Pegula。"].exists)
+        app.segmentedControls["referenceAthlete"].buttons["Jessica Pegula"].tap()
+        XCTAssertTrue(app.images["reference-pegula-ready"].waitForExistence(timeout: 3))
+        comparison.buttons["完成"].tap()
+        XCTAssertTrue(second.waitForExistence(timeout: 3))
+    }
     func testDeleteHistoryRequiresConfirmationAndRemovesSession() {
         let app = app("--report-fixture")
         app.buttons["historyTab"].tap()
@@ -128,6 +176,7 @@ final class ServeScopeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["還沒有足夠的發球證據"].exists)
         XCTAssertTrue(app.buttons["reportRetest"].exists)
         XCTAssertFalse(app.staticTexts["reportServe-1"].exists)
+        XCTAssertFalse(app.buttons["compareServe-1"].exists)
         attach("no-serve", app)
     }
     private func attach(_ name: String, _ app: XCUIApplication) {
