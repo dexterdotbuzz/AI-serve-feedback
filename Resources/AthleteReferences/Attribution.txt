@@ -1,0 +1,20 @@
+ServeScope athlete reference media
+
+Jessica Pegula (2026 US Open).webm
+Photographer: Oleg Yunakov
+Original: https://commons.wikimedia.org/wiki/File:Jessica_Pegula_(2026_US_Open).webm
+License: Creative Commons Attribution-ShareAlike 4.0 International
+https://creativecommons.org/licenses/by-sa/4.0/
+Changes: reference-pegula.mp4 is the first 4.85 seconds, scaled to 1080 × 1920,
+converted to H.264 MP4 and muted. The four reference-pegula-*.jpg files are stills
+at 2.60, 3.85, 4.05 and 4.34 seconds, scaled to 720 × 1280.
+
+2013 Australian Open - Guillaume Rufin.gif
+Photographer: Brendan Dennis
+Original: https://commons.wikimedia.org/wiki/File:2013_Australian_Open_-_Guillaume_Rufin.gif
+License: Creative Commons Attribution-ShareAlike 4.0 International
+https://creativecommons.org/licenses/by-sa/4.0/
+Changes: sequence frames 1, 6 and 8 were extracted as separate JPEG stills.
+
+The athlete reference video and stills are available under CC BY-SA 4.0 at
+https://github.com/dexterdotbuzz/AI-serve-feedback/tree/main/Resources/AthleteReferences

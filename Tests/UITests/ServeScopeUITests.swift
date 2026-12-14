@@ -66,29 +66,44 @@ final class ServeScopeUITests: XCTestCase {
         XCTAssertTrue(app.segmentedControls["hand"].buttons["左手"].isSelected)
         attach("landscape", app)
     }
-    func testEvidenceReportAndExport() {
-        let app = app("--report-fixture")
+    func testEvidenceReportAndExport() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--report-fixture"]
+        let clip = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "ReplayFixture", withExtension: "mp4"))
+        app.launchEnvironment["SERVESCOPE_UI_REPLAY"] = try Data(contentsOf: clip).base64EncodedString()
+        app.launch()
         app.buttons["historyTab"].tap()
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "次可讀發球")).firstMatch.tap()
         XCTAssertTrue(app.staticTexts["reportQuality"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["初步觀察・再錄幾球更完整"].exists)
         XCTAssertTrue(app.staticTexts["讓持拍手向上有空間"].exists)
-        XCTAssertTrue(app.staticTexts["拋穩，往上伸。"].exists)
-        attach("report-summary-synthetic", app)
-        let tabs = app.segmentedControls["reportPages"]
-        tabs.buttons["六姿勢對照"].tap()
-        XCTAssertTrue(app.staticTexts["第 2 球 · 4.20 秒"].waitForExistence(timeout: 3))
-        attach("report-comparison-synthetic", app)
-        app.buttons["reportShot"].tap()
-        app.buttons["第 1 球"].tap()
-        XCTAssertTrue(app.staticTexts["第 1 球 · 1.20 秒"].waitForExistence(timeout: 3))
-        XCTAssertFalse(app.staticTexts["向上伸展的畫面裡，持拍手肘看起來仍偏彎。"].exists)
-        app.buttons["stage-toss"].tap()
-        XCTAssertTrue(app.staticTexts["尚未自動定位"].waitForExistence(timeout: 3))
-        XCTAssertFalse(app.buttons["reportShot"].exists)
-        tabs.buttons["練習與回測"].tap()
-        XCTAssertTrue(app.staticTexts["下次用同一個角度回拍"].waitForExistence(timeout: 3))
-        attach("report-practice-synthetic", app)
+        XCTAssertTrue(app.staticTexts["下一球口令 · 拋穩，往上伸。"].exists)
+        XCTAssertTrue(app.staticTexts["reportServe-1"].exists)
+        XCTAssertFalse(app.segmentedControls["reportPages"].exists)
+        attach("report-first-serve-synthetic", app)
+        let stages = app.buttons["serveStages-1"]
+        let ready = app.staticTexts["準備 · 0.20 秒"]
+        XCTAssertFalse(ready.exists)
+        stages.tap()
+        XCTAssertTrue(ready.waitForExistence(timeout: 3))
+        stages.tap()
+        let second = app.buttons["playServe-2"]
+        for _ in 0..<6 where !second.isHittable { app.swipeUp() }
+        XCTAssertTrue(app.staticTexts["reportServe-2"].exists)
+        XCTAssertTrue(app.staticTexts["向上伸展的畫面裡，持拍手肘看起來仍偏彎。"].exists)
+        XCTAssertTrue(second.isHittable)
+        second.tap()
+        let replay = app.navigationBars["第 2 球原片"]
+        XCTAssertTrue(replay.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["從頭重播"].waitForExistence(timeout: 8))
+        let slow = app.buttons["以 0.25 倍速度播放"]
+        XCTAssertTrue(slow.exists)
+        slow.tap()
+        app.buttons["暫停"].tap()
+        app.buttons["從頭重播"].tap()
+        attach("report-second-serve-replay-synthetic", app)
+        replay.buttons["完成"].tap()
+        XCTAssertTrue(second.waitForExistence(timeout: 3))
         app.buttons["exportReport"].tap()
         XCTAssertTrue(app.navigationBars["UIActivityContentView"].waitForExistence(timeout: 3) || app.buttons["Close"].exists || app.buttons["關閉"].exists || app.otherElements["ActivityListView"].exists)
         let close = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label IN[c] %@", "header.closeButton", ["Close", "關閉", "Cancel", "取消"])).firstMatch
@@ -96,9 +111,58 @@ final class ServeScopeUITests: XCTestCase {
         close.tap()
         let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: close)
         XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 3), .completed)
+        for _ in 0..<6 where !app.buttons["reportRetest"].isHittable { app.swipeUp() }
         app.buttons["reportRetest"].tap()
         XCTAssertTrue(app.segmentedControls["hand"].buttons["左手"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.segmentedControls["hand"].buttons["左手"].isSelected)
+    }
+    func testAthleteReferenceFollowsTheSelectedServe() {
+        let app = app("--report-fixture")
+        app.buttons["historyTab"].tap()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "次可讀發球")).firstMatch.tap()
+
+        let first = app.buttons["compareServe-1"]
+        for _ in 0..<6 where !first.isHittable { app.swipeUp() }
+        XCTAssertTrue(first.isHittable)
+        first.tap()
+        let firstComparison = app.navigationBars["第 1 球 · 真人對照"]
+        XCTAssertTrue(firstComparison.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["獎盃蓄力 · 0.80 秒"].exists)
+        XCTAssertTrue(app.images["reference-pegula-trophy"].exists)
+        firstComparison.buttons["完成"].tap()
+
+        let second = app.buttons["compareServe-2"]
+        for _ in 0..<6 where !second.isHittable { app.swipeUp() }
+        XCTAssertTrue(second.isHittable)
+        second.tap()
+
+        let comparison = app.navigationBars["第 2 球 · 真人對照"]
+        XCTAssertTrue(comparison.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["向上伸展 · 4.20 秒"].exists)
+        XCTAssertTrue(app.staticTexts["左手持拍 · 持拍側面"].exists)
+        XCTAssertTrue(app.staticTexts["右手持拍 · 高位斜側"].exists)
+        XCTAssertTrue(app.images["reference-pegula-reach"].exists)
+        attach("athlete-pegula-comparison-synthetic-user", app)
+
+        app.buttons["playAthleteReference"].tap()
+        let replay = app.navigationBars["Jessica Pegula 發球示範"]
+        XCTAssertTrue(replay.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["從頭重播"].waitForExistence(timeout: 8))
+        app.buttons["以 0.25 倍速度播放"].tap()
+        replay.buttons["完成"].tap()
+        XCTAssertTrue(comparison.waitForExistence(timeout: 3))
+
+        app.segmentedControls["referenceAthlete"].buttons["Guillaume Rufin"].tap()
+        XCTAssertTrue(app.images["reference-rufin-reach"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["playAthleteReference"].exists)
+        app.buttons["referenceStage"].tap()
+        app.buttons["準備"].tap()
+        XCTAssertTrue(app.staticTexts["準備 · 3.20 秒"].exists)
+        XCTAssertTrue(app.staticTexts["Rufin 的連拍從蓄力開始。準備動作可切換到 Pegula。"].exists)
+        app.segmentedControls["referenceAthlete"].buttons["Jessica Pegula"].tap()
+        XCTAssertTrue(app.images["reference-pegula-ready"].waitForExistence(timeout: 3))
+        comparison.buttons["完成"].tap()
+        XCTAssertTrue(second.waitForExistence(timeout: 3))
     }
     func testDeleteHistoryRequiresConfirmationAndRemovesSession() {
         let app = app("--report-fixture")
@@ -113,6 +177,9 @@ final class ServeScopeUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "次可讀發球")).firstMatch.tap()
         XCTAssertTrue(app.staticTexts["這次先調整拍攝方式"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["還沒有足夠的發球證據"].exists)
+        XCTAssertTrue(app.buttons["reportRetest"].exists)
+        XCTAssertFalse(app.staticTexts["reportServe-1"].exists)
+        XCTAssertFalse(app.buttons["compareServe-1"].exists)
         attach("no-serve", app)
     }
     private func attach(_ name: String, _ app: XCUIApplication) {

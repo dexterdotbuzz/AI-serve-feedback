@@ -19,7 +19,7 @@ enum AcceptanceFixtures {
             "rightAnkle": .init(x: 0.6, y: 0.08), "leftAnkle": .init(x: 0.42, y: 0.08)
         ]
         let frames = [0.2, 0.8, 1.2, 1.7].map { PoseFrame(time: $0, width: 800, height: 600, joints: joints) }
-        var serve = ServeEvidence(ready: frames[0], trophy: frames[1], contact: frames[2], finish: frames[3], elbowAngle: 172, kneeAngle: 148, reachHeight: 2.1, confidence: 0.88)
+        var serve = ServeEvidence(ready: frames[0], trophy: frames[1], contact: frames[2], finish: frames[3], elbowAngle: 172, kneeAngle: 160, reachHeight: 2.1, confidence: 0.88)
         let later = frames.map { PoseFrame(time: $0.time + 3, width: $0.width, height: $0.height, joints: $0.joints) }
         var bent = ServeEvidence(ready: later[0], trophy: later[1], contact: later[2], finish: later[3],
                                  elbowAngle: 145, kneeAngle: 148, reachHeight: 1.8, confidence: 0.62)
@@ -43,6 +43,10 @@ enum AcceptanceFixtures {
             bent.imageNames.append(name)
         }
         if !args.contains("--empty-report-fixture") { report.serves = [serve, bent] }
+        if let data = ProcessInfo.processInfo.environment["SERVESCOPE_UI_REPLAY"].flatMap({ Data(base64Encoded: $0) }),
+           (try? data.write(to: folder.appendingPathComponent("synthetic-replay.mp4"))) != nil {
+            report.videoFileName = "synthetic-replay.mp4"
+        }
         store.reports = [report]
         return store
     }

@@ -8,20 +8,30 @@
 
 /* Begin PBXBuildFile section */
 		015058A17105700290528512 /* ServeAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = 423A487B2AE96FFEFD615CB2 /* ServeAnalysis.swift */; };
-		08E15756C5BECF845F41903C /* TeachingPose.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AAD37248B83128B23CE97AB /* TeachingPose.swift */; };
 		0958373722F985B7A664F96C /* AcceptanceFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = C33CD2722C4F90F36FE531BE /* AcceptanceFixtures.swift */; };
+		1478F5BA7524680A4093FB5F /* ReplayFixture.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = C5DC5BAB9AC43F7A11BAE470 /* ReplayFixture.mp4 */; };
+		291071892DE006597EF9443C /* reference-pegula-reach.jpg in Resources */ = {isa = PBXBuildFile; fileRef = DD1815F37BAF48044344B2CA /* reference-pegula-reach.jpg */; };
 		3299200BAE85DEBD2D467B8C /* VideoPipelineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11E2AFD1FF3A4F346134E222 /* VideoPipelineTests.swift */; };
 		3E19F04B77A8660705F57850 /* VideoAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70EA31AEFFBDB2A7CCBE3424 /* VideoAnalyzer.swift */; };
 		42EFA19C0D99AA830D7B0808 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B2D2A494C95AD9DCF17AF0 /* SceneDelegate.swift */; };
+		4C50A9AD890628F5597704D8 /* reference-pegula.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = 484E27F1DD58475B6514FA84 /* reference-pegula.mp4 */; };
+		4D5A57E5113FE5FAFED111CE /* reference-pegula-ready.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 4578CF564D2962279893AB0F /* reference-pegula-ready.jpg */; };
 		58616ECAFA55728E1657B4E6 /* ThirdPartyNotices.txt in Resources */ = {isa = PBXBuildFile; fileRef = 59A70D2A1C34DF03F963F7B2 /* ThirdPartyNotices.txt */; };
+		5DE5A6057579637AA9658167 /* ServeReferenceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF20423B62AB2E7BE424AA72 /* ServeReferenceView.swift */; };
 		7F7CE6E629F62FAA05B5A1C1 /* ReportCoaching.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FFA55B1B66CC4CA3079F4F6 /* ReportCoaching.swift */; };
+		84F6A7727C272EBE110FB741 /* reference-pegula-trophy.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 09DB7BA57DF9E6B2AE22E598 /* reference-pegula-trophy.jpg */; };
+		8953FD517591322783DBE996 /* reference-rufin-trophy.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 5D03E703F0BD66132DC99918 /* reference-rufin-trophy.jpg */; };
 		8E895222D956E91708A41CE1 /* ServeScopeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F62D18BD10EE1FCA3B3B72C6 /* ServeScopeUITests.swift */; };
+		8F0D2BE62F93F553EAEEB405 /* reference-rufin-reach.jpg in Resources */ = {isa = PBXBuildFile; fileRef = C558C974B37A5E82EA3F97A2 /* reference-rufin-reach.jpg */; };
+		9F3FB47C852CE3AA7BEF3E4C /* Attribution.txt in Resources */ = {isa = PBXBuildFile; fileRef = D29CE522561FBA6AD0CED671 /* Attribution.txt */; };
 		AA696B79310735B103592E5B /* ReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3F2417BEFE191A688A66EF0 /* ReportView.swift */; };
 		AAC14E03E61C6B1FF8C9E825 /* CoachStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2920C0C38C7B6624CA673345 /* CoachStore.swift */; };
+		CDF1E40612DF9DE4846582E4 /* reference-rufin-finish.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 279C964FED64C6BCDC695605 /* reference-rufin-finish.jpg */; };
 		D9AA3DF1BA046E0771DF2E6E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 848688EDF9FB8D6E995EA6AF /* Assets.xcassets */; };
 		DD55880598AF032F788960ED /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = CFEC8674B089E38AF3DD0181 /* PrivacyInfo.xcprivacy */; };
 		F36D16F4DE2F820FB45A9B36 /* ServeScopeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8D130DE6B61FAC30B9E7C02 /* ServeScopeView.swift */; };
 		F3CD712B3C6FDCE3FD1B4300 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEF7EF4413D0A070D6766F2F /* AppDelegate.swift */; };
+		F9EAB15D568724EF57336394 /* reference-pegula-finish.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 335B85C7453310AED23FC4CC /* reference-pegula-finish.jpg */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -42,13 +52,18 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		09DB7BA57DF9E6B2AE22E598 /* reference-pegula-trophy.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "reference-pegula-trophy.jpg"; sourceTree = "<group>"; };
 		11E2AFD1FF3A4F346134E222 /* VideoPipelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoPipelineTests.swift; sourceTree = "<group>"; };
-		1AAD37248B83128B23CE97AB /* TeachingPose.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeachingPose.swift; sourceTree = "<group>"; };
 		1ACE470FC17A9C46B0816766 /* ServeScopeUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ServeScopeUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		1FFA55B1B66CC4CA3079F4F6 /* ReportCoaching.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportCoaching.swift; sourceTree = "<group>"; };
+		279C964FED64C6BCDC695605 /* reference-rufin-finish.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "reference-rufin-finish.jpg"; sourceTree = "<group>"; };
 		2920C0C38C7B6624CA673345 /* CoachStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachStore.swift; sourceTree = "<group>"; };
+		335B85C7453310AED23FC4CC /* reference-pegula-finish.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "reference-pegula-finish.jpg"; sourceTree = "<group>"; };
 		423A487B2AE96FFEFD615CB2 /* ServeAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServeAnalysis.swift; sourceTree = "<group>"; };
+		4578CF564D2962279893AB0F /* reference-pegula-ready.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "reference-pegula-ready.jpg"; sourceTree = "<group>"; };
+		484E27F1DD58475B6514FA84 /* reference-pegula.mp4 */ = {isa = PBXFileReference; path = "reference-pegula.mp4"; sourceTree = "<group>"; };
 		59A70D2A1C34DF03F963F7B2 /* ThirdPartyNotices.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = ThirdPartyNotices.txt; sourceTree = "<group>"; };
+		5D03E703F0BD66132DC99918 /* reference-rufin-trophy.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "reference-rufin-trophy.jpg"; sourceTree = "<group>"; };
 		70EA31AEFFBDB2A7CCBE3424 /* VideoAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoAnalyzer.swift; sourceTree = "<group>"; };
 		848688EDF9FB8D6E995EA6AF /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		9AB56A7621290EEE3E841EDB /* ServeScopeVideoTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ServeScopeVideoTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -56,7 +71,12 @@
 		B8D130DE6B61FAC30B9E7C02 /* ServeScopeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServeScopeView.swift; sourceTree = "<group>"; };
 		C33CD2722C4F90F36FE531BE /* AcceptanceFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcceptanceFixtures.swift; sourceTree = "<group>"; };
 		C38ACC84DEDC38229D3489D0 /* ActionAndVision.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ActionAndVision.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C558C974B37A5E82EA3F97A2 /* reference-rufin-reach.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "reference-rufin-reach.jpg"; sourceTree = "<group>"; };
+		C5DC5BAB9AC43F7A11BAE470 /* ReplayFixture.mp4 */ = {isa = PBXFileReference; path = ReplayFixture.mp4; sourceTree = "<group>"; };
 		CFEC8674B089E38AF3DD0181 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		D29CE522561FBA6AD0CED671 /* Attribution.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = Attribution.txt; sourceTree = "<group>"; };
+		DD1815F37BAF48044344B2CA /* reference-pegula-reach.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "reference-pegula-reach.jpg"; sourceTree = "<group>"; };
+		EF20423B62AB2E7BE424AA72 /* ServeReferenceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServeReferenceView.swift; sourceTree = "<group>"; };
 		F3F2417BEFE191A688A66EF0 /* ReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportView.swift; sourceTree = "<group>"; };
 		F62D18BD10EE1FCA3B3B72C6 /* ServeScopeUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServeScopeUITests.swift; sourceTree = "<group>"; };
 		FEF7EF4413D0A070D6766F2F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -92,14 +112,30 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		4E13AB5522DAEA82B042C42A /* AthleteReferences */ = {
+			isa = PBXGroup;
+			children = (
+				D29CE522561FBA6AD0CED671 /* Attribution.txt */,
+				335B85C7453310AED23FC4CC /* reference-pegula-finish.jpg */,
+				DD1815F37BAF48044344B2CA /* reference-pegula-reach.jpg */,
+				4578CF564D2962279893AB0F /* reference-pegula-ready.jpg */,
+				09DB7BA57DF9E6B2AE22E598 /* reference-pegula-trophy.jpg */,
+				484E27F1DD58475B6514FA84 /* reference-pegula.mp4 */,
+				279C964FED64C6BCDC695605 /* reference-rufin-finish.jpg */,
+				C558C974B37A5E82EA3F97A2 /* reference-rufin-reach.jpg */,
+				5D03E703F0BD66132DC99918 /* reference-rufin-trophy.jpg */,
+			);
+			path = AthleteReferences;
+			sourceTree = "<group>";
+		};
 		67281D63AA2E699BEB764D42 /* App */ = {
 			isa = PBXGroup;
 			children = (
 				C33CD2722C4F90F36FE531BE /* AcceptanceFixtures.swift */,
 				2920C0C38C7B6624CA673345 /* CoachStore.swift */,
 				F3F2417BEFE191A688A66EF0 /* ReportView.swift */,
+				EF20423B62AB2E7BE424AA72 /* ServeReferenceView.swift */,
 				B8D130DE6B61FAC30B9E7C02 /* ServeScopeView.swift */,
-				1AAD37248B83128B23CE97AB /* TeachingPose.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -119,6 +155,7 @@
 		7F57827AC9BD0745B5E64C6E /* UITests */ = {
 			isa = PBXGroup;
 			children = (
+				C5DC5BAB9AC43F7A11BAE470 /* ReplayFixture.mp4 */,
 				F62D18BD10EE1FCA3B3B72C6 /* ServeScopeUITests.swift */,
 			);
 			name = UITests;
@@ -131,6 +168,7 @@
 				848688EDF9FB8D6E995EA6AF /* Assets.xcassets */,
 				CFEC8674B089E38AF3DD0181 /* PrivacyInfo.xcprivacy */,
 				59A70D2A1C34DF03F963F7B2 /* ThirdPartyNotices.txt */,
+				4E13AB5522DAEA82B042C42A /* AthleteReferences */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -161,6 +199,7 @@
 			buildConfigurationList = AA40B75B9F78DFBE1BBD622C /* Build configuration list for PBXNativeTarget "ServeScopeUITests" */;
 			buildPhases = (
 				34A5003AAD88355DE8268EAD /* Sources */,
+				864507AA94A047987CFFDB32 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -261,8 +300,25 @@
 			buildActionMask = 2147483647;
 			files = (
 				D9AA3DF1BA046E0771DF2E6E /* Assets.xcassets in Resources */,
+				9F3FB47C852CE3AA7BEF3E4C /* Attribution.txt in Resources */,
 				DD55880598AF032F788960ED /* PrivacyInfo.xcprivacy in Resources */,
 				58616ECAFA55728E1657B4E6 /* ThirdPartyNotices.txt in Resources */,
+				F9EAB15D568724EF57336394 /* reference-pegula-finish.jpg in Resources */,
+				291071892DE006597EF9443C /* reference-pegula-reach.jpg in Resources */,
+				4D5A57E5113FE5FAFED111CE /* reference-pegula-ready.jpg in Resources */,
+				84F6A7727C272EBE110FB741 /* reference-pegula-trophy.jpg in Resources */,
+				4C50A9AD890628F5597704D8 /* reference-pegula.mp4 in Resources */,
+				CDF1E40612DF9DE4846582E4 /* reference-rufin-finish.jpg in Resources */,
+				8F0D2BE62F93F553EAEEB405 /* reference-rufin-reach.jpg in Resources */,
+				8953FD517591322783DBE996 /* reference-rufin-trophy.jpg in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		864507AA94A047987CFFDB32 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1478F5BA7524680A4093FB5F /* ReplayFixture.mp4 in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -280,8 +336,8 @@
 				AA696B79310735B103592E5B /* ReportView.swift in Sources */,
 				42EFA19C0D99AA830D7B0808 /* SceneDelegate.swift in Sources */,
 				015058A17105700290528512 /* ServeAnalysis.swift in Sources */,
+				5DE5A6057579637AA9658167 /* ServeReferenceView.swift in Sources */,
 				F36D16F4DE2F820FB45A9B36 /* ServeScopeView.swift in Sources */,
-				08E15756C5BECF845F41903C /* TeachingPose.swift in Sources */,
 				3E19F04B77A8660705F57850 /* VideoAnalyzer.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
