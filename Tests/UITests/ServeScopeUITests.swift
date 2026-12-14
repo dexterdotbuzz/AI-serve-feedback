@@ -81,9 +81,12 @@ final class ServeScopeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["reportServe-1"].exists)
         XCTAssertFalse(app.segmentedControls["reportPages"].exists)
         attach("report-first-serve-synthetic", app)
-        app.buttons["serveStages-1"].tap()
-        XCTAssertTrue(app.staticTexts["獎盃蓄力 · 0.80 秒"].waitForExistence(timeout: 3))
-        app.buttons["serveStages-1"].tap()
+        let stages = app.buttons["serveStages-1"]
+        let ready = app.staticTexts["準備 · 0.20 秒"]
+        XCTAssertFalse(ready.exists)
+        stages.tap()
+        XCTAssertTrue(ready.waitForExistence(timeout: 3))
+        stages.tap()
         let second = app.buttons["playServe-2"]
         for _ in 0..<6 where !second.isHittable { app.swipeUp() }
         XCTAssertTrue(app.staticTexts["reportServe-2"].exists)
