@@ -134,9 +134,9 @@ final class VideoPipelineTests: XCTestCase {
         XCTAssertTrue(html.contains("href='#evidence-reach-2'>第 2 球 · 4.00 秒"))
         XCTAssertTrue(html.contains("id='evidence-reach-2'"))
         XCTAssertTrue(html.contains("href='#evidence-reach-3'>第 3 球 · 7.00 秒"))
-        XCTAssertTrue(html.contains("<details id='evidence-reach-3' open>"))
+        XCTAssertTrue(html.contains("<h2>第 3 球</h2>"))
         XCTAssertFalse(html.contains("href='#evidence-reach-1'"))
-        XCTAssertTrue(html.contains("教學階段 · 尚無自動定位"))
+        XCTAssertFalse(html.contains("側面教學示意"))
     }
 
     @MainActor func testStartupReclaimsAbandonedShareAndPreservesUnrelatedFiles() throws {

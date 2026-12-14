@@ -8,8 +8,8 @@
 
 /* Begin PBXBuildFile section */
 		015058A17105700290528512 /* ServeAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = 423A487B2AE96FFEFD615CB2 /* ServeAnalysis.swift */; };
-		08E15756C5BECF845F41903C /* TeachingPose.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AAD37248B83128B23CE97AB /* TeachingPose.swift */; };
 		0958373722F985B7A664F96C /* AcceptanceFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = C33CD2722C4F90F36FE531BE /* AcceptanceFixtures.swift */; };
+		1478F5BA7524680A4093FB5F /* ReplayFixture.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = C5DC5BAB9AC43F7A11BAE470 /* ReplayFixture.mp4 */; };
 		3299200BAE85DEBD2D467B8C /* VideoPipelineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11E2AFD1FF3A4F346134E222 /* VideoPipelineTests.swift */; };
 		3E19F04B77A8660705F57850 /* VideoAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70EA31AEFFBDB2A7CCBE3424 /* VideoAnalyzer.swift */; };
 		42EFA19C0D99AA830D7B0808 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B2D2A494C95AD9DCF17AF0 /* SceneDelegate.swift */; };
@@ -43,7 +43,6 @@
 
 /* Begin PBXFileReference section */
 		11E2AFD1FF3A4F346134E222 /* VideoPipelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoPipelineTests.swift; sourceTree = "<group>"; };
-		1AAD37248B83128B23CE97AB /* TeachingPose.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeachingPose.swift; sourceTree = "<group>"; };
 		1ACE470FC17A9C46B0816766 /* ServeScopeUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ServeScopeUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		1FFA55B1B66CC4CA3079F4F6 /* ReportCoaching.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportCoaching.swift; sourceTree = "<group>"; };
 		2920C0C38C7B6624CA673345 /* CoachStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachStore.swift; sourceTree = "<group>"; };
@@ -56,6 +55,7 @@
 		B8D130DE6B61FAC30B9E7C02 /* ServeScopeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServeScopeView.swift; sourceTree = "<group>"; };
 		C33CD2722C4F90F36FE531BE /* AcceptanceFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcceptanceFixtures.swift; sourceTree = "<group>"; };
 		C38ACC84DEDC38229D3489D0 /* ActionAndVision.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ActionAndVision.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C5DC5BAB9AC43F7A11BAE470 /* ReplayFixture.mp4 */ = {isa = PBXFileReference; path = ReplayFixture.mp4; sourceTree = "<group>"; };
 		CFEC8674B089E38AF3DD0181 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		F3F2417BEFE191A688A66EF0 /* ReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportView.swift; sourceTree = "<group>"; };
 		F62D18BD10EE1FCA3B3B72C6 /* ServeScopeUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServeScopeUITests.swift; sourceTree = "<group>"; };
@@ -99,7 +99,6 @@
 				2920C0C38C7B6624CA673345 /* CoachStore.swift */,
 				F3F2417BEFE191A688A66EF0 /* ReportView.swift */,
 				B8D130DE6B61FAC30B9E7C02 /* ServeScopeView.swift */,
-				1AAD37248B83128B23CE97AB /* TeachingPose.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -119,6 +118,7 @@
 		7F57827AC9BD0745B5E64C6E /* UITests */ = {
 			isa = PBXGroup;
 			children = (
+				C5DC5BAB9AC43F7A11BAE470 /* ReplayFixture.mp4 */,
 				F62D18BD10EE1FCA3B3B72C6 /* ServeScopeUITests.swift */,
 			);
 			name = UITests;
@@ -161,6 +161,7 @@
 			buildConfigurationList = AA40B75B9F78DFBE1BBD622C /* Build configuration list for PBXNativeTarget "ServeScopeUITests" */;
 			buildPhases = (
 				34A5003AAD88355DE8268EAD /* Sources */,
+				864507AA94A047987CFFDB32 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -266,6 +267,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		864507AA94A047987CFFDB32 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1478F5BA7524680A4093FB5F /* ReplayFixture.mp4 in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -281,7 +290,6 @@
 				42EFA19C0D99AA830D7B0808 /* SceneDelegate.swift in Sources */,
 				015058A17105700290528512 /* ServeAnalysis.swift in Sources */,
 				F36D16F4DE2F820FB45A9B36 /* ServeScopeView.swift in Sources */,
-				08E15756C5BECF845F41903C /* TeachingPose.swift in Sources */,
 				3E19F04B77A8660705F57850 /* VideoAnalyzer.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

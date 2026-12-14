@@ -155,15 +155,22 @@ struct SessionReport: Codable, Identifiable {
         return notes
     }
     var tips: [CoachingTip] {
-        guard !serves.isEmpty else { return [] }
+        coachingTips(for: measuredServes, requireMajority: hasRepeatableEvidence)
+    }
+
+    func individualTips(for serve: ServeEvidence) -> [CoachingTip] {
+        coachingTips(for: [serve], requireMajority: false)
+    }
+
+    private func coachingTips(for evidence: [ServeEvidence], requireMajority: Bool) -> [CoachingTip] {
         var tips: [CoachingTip] = []
-        let reach = measuredServes.filter { $0.reachHeight < 1.6 }
-        let elbow = measuredServes.filter { ($0.elbowAngle ?? 180) < 155 }
-        let knee = measuredServes.filter { ($0.kneeAngle ?? 0) > 155 }
-        func sufficient(_ evidence: [ServeEvidence]) -> Bool {
-            !evidence.isEmpty && (!hasRepeatableEvidence || evidence.count * 2 > measuredServes.count)
+        let reach = evidence.filter { $0.reachHeight < 1.6 }
+        let elbow = evidence.filter { ($0.elbowAngle ?? 180) < 155 }
+        let knee = evidence.filter { ($0.kneeAngle ?? 0) > 155 }
+        func sufficient(_ matching: [ServeEvidence]) -> Bool {
+            !matching.isEmpty && (!requireMajority || matching.count * 2 > evidence.count)
         }
-        let prefix = hasRepeatableEvidence ? "多數可讀發球中" : "這次片段中"
+        let prefix = requireMajority ? "多數可讀發球中" : "這次片段中"
         if sufficient(reach) {
             tips.append(CoachingTip(id: "reach", title: "把揮拍方向帶向上方", observation: "\(prefix)，推估觸球時的手腕高度低於髖肩距離的 1.6 倍。", reason: "較低的伸展位置可能壓縮揮拍空間。請先回看畫面，確認推估時機是否正確。", cue: "向上伸展，輕鬆揮出", drill: "先做 2 組、每組 10 次拋球練習，再以六成力做 10 次發球；不要刻意鎖死手肘。", serveIDs: reach.map(\.id)))
         }

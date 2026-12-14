@@ -1,7 +1,39 @@
+import CoreMedia
 import XCTest
 @testable import ServeAnalysisCore
 
 final class ServeAnalysisTests: XCTestCase {
+    func testIndividualReportRetainsSingleServeObservationWithoutARecurringFinding() {
+        let frame = PoseFrame(time: 0, width: 100, height: 100, joints: [:])
+        let normal = ServeEvidence(ready: frame, trophy: frame, contact: frame, finish: frame,
+                                   elbowAngle: 173, kneeAngle: 145, reachHeight: 1.9, confidence: 0.9)
+        let contact = PoseFrame(time: 4, width: 100, height: 100, joints: [:])
+        let bent = ServeEvidence(ready: frame, trophy: frame, contact: contact, finish: contact,
+                                 elbowAngle: 151, kneeAngle: 145, reachHeight: 1.9, confidence: 0.9)
+        let report = SessionReport(hand: .right, cameraAngle: .side, duration: 8, analyzedFrames: 60,
+                                   readableFrames: 45, multiplePersonFrames: 0, serves: [normal, bent, normal])
+        let coaching = ReportCoaching(report: report)
+        XCTAssertTrue(report.hasRepeatableEvidence)
+        XCTAssertNil(coaching.focus)
+        XCTAssertTrue(coaching.tips(at: 0).isEmpty)
+        XCTAssertEqual(coaching.tips(at: 1).map(\.id), ["extension"])
+        XCTAssertTrue(coaching.tips(at: 2).isEmpty)
+    }
+
+    func testReplaySegmentUsesExactRetainedFrameTimes() throws {
+        let ready = PoseFrame(time: 0.36, width: 100, height: 100, joints: [:], timestampValue: 220, timestampTimescale: 600)
+        let finish = PoseFrame(time: 1.3, width: 100, height: 100, joints: [:], timestampValue: 800, timestampTimescale: 600)
+        let serve = ServeEvidence(ready: ready, trophy: ready, contact: ready, finish: finish,
+                                  elbowAngle: nil, kneeAngle: nil, reachHeight: 1.8, confidence: 0.8)
+        let segment = try XCTUnwrap(ServeReplaySegment(serve: serve))
+        XCTAssertEqual(segment.start, CMTime(value: 220, timescale: 600))
+        XCTAssertEqual(segment.end, CMTime(value: 800, timescale: 600))
+
+        let invalid = ServeEvidence(ready: finish, trophy: finish, contact: finish, finish: ready,
+                                    elbowAngle: nil, kneeAngle: nil, reachHeight: 1.8, confidence: 0.8)
+        XCTAssertNil(ServeReplaySegment(serve: invalid))
+    }
+
     func testThreePointAngleAndDegeneratePoints() {
         XCTAssertEqual(PoseFrame.angle(.init(x: 0, y: 0), .init(x: 1, y: 0), .init(x: 2, y: 0))!, 180, accuracy: 0.001)
         XCTAssertEqual(PoseFrame.angle(.init(x: 0, y: 1), .init(x: 0, y: 0), .init(x: 1, y: 0))!, 90, accuracy: 0.001)

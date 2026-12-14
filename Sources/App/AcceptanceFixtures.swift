@@ -43,6 +43,10 @@ enum AcceptanceFixtures {
             bent.imageNames.append(name)
         }
         if !args.contains("--empty-report-fixture") { report.serves = [serve, bent] }
+        if let data = ProcessInfo.processInfo.environment["SERVESCOPE_UI_REPLAY"].flatMap({ Data(base64Encoded: $0) }),
+           (try? data.write(to: folder.appendingPathComponent("synthetic-replay.mp4"))) != nil {
+            report.videoFileName = "synthetic-replay.mp4"
+        }
         store.reports = [report]
         return store
     }
