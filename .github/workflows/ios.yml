@@ -30,6 +30,9 @@ jobs:
       - name: Build and test iOS user flows
         run: |
           SERVE_DEVICE=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for ds in json.load(sys.stdin)["devices"].values() for d in ds if d["name"].startswith("iPhone")))')
+          xcrun simctl bootstatus "$SERVE_DEVICE" -b
+          # Nothing here uses push. Without a T2 chip the simulator gets no push certificate, and its push service then connects several times a second for as long as it runs.
+          xcrun simctl spawn "$SERVE_DEVICE" launchctl bootout user/foreground/com.apple.apsd || echo "::warning::The push service of the simulator still runs and slows the tests down."
           xcodebuild -project ActionAndVision.xcodeproj -scheme ActionAndVision -destination "platform=iOS Simulator,id=$SERVE_DEVICE" -parallel-testing-enabled NO -resultBundlePath build/Acceptance.xcresult CODE_SIGNING_ALLOWED=NO test
       - uses: actions/upload-artifact@v4
         if: always()
