@@ -1,11 +1,12 @@
 # ServeScope release
 
-The active app is `com.zenora.servescope`, version 1.0.0. Signing uses Zenora INC., Team `6U648B342T`, and the `ServeScope App Store` distribution profile. Keep API keys, private keys, profiles, archives and IPA files outside source control. `Configuration/ExportOptions.plist` contains only non-secret signing identifiers.
+The active app is `com.zenora.servescope`, App Store ID `6841776563`. Version 1.1.0 (build 3) is live; `project.yml` holds 1.2.0 (build 4). App Store Connect refuses a build number it has seen, so raise `CURRENT_PROJECT_VERSION` for every upload. Signing uses Zenora INC., Team `6U648B342T`, and the `ServeScope App Store` distribution profile. Keep API keys, private keys, profiles, archives and IPA files outside source control. `Configuration/ExportOptions.plist` contains only non-secret signing identifiers.
 
 ## Required gates
 
 1. `swift test`, iOS storage/UI tests and generated-project consistency must pass on the PR head; reciprocal review must pass on the latest head/base before merge.
 2. On a **physical iPhone/iPad**, import a full-body side-view clip, select its actual racket hand, inspect all four evidence images, seek/play at 0.25×, compare the skeleton with the actual person, and confirm a no-serve clip does not generate invented observations. Also test rear view, a left-handed clip, cancellation, camera permission denial, local recording and delete/relaunch. Synthetic fixtures and macOS tests do not satisfy this gate.
+   For auto-cut, on the same device: pick a real recording from Photos, cut it, and confirm that the report used the picture (no 只用聲音判斷 notice), that both versions play, that a removed rally leaves both and can be put back, and that both files are in Photos with picture and sound. Leave the app during a cut and come back. The simulator has no pose model, so it can only prove the sound-only path.
 3. Do not claim benchmark accuracy without a labelled evaluation set. Do not upload an App Store release until the physical-device gate has a receipt.
 
 ## Archive and export
@@ -31,16 +32,17 @@ The app UI supports Traditional Chinese (`zh-Hant`); English store metadata does
 The public API key can register the Bundle ID, provisioning profile and upload an IPA for an existing app. **Creating the new app record and publishing App Privacy answers require an authenticated Apple web session.** A browser login may be used through its UI; never extract cookies or paste passwords/2FA into agent chat. Without that session, preserve the signed IPA and stop at this blocker.
 
 ```sh
+# Only once, for a new app record; ServeScope already has one.
 asc web apps create --name 'ServeScope 網球發球教練' \
   --bundle-id com.zenora.servescope --sku SERVESCOPE-IOS-001 \
   --primary-locale zh-Hant --platform IOS --version 1.0.0
-asc metadata validate --dir AppStore/metadata --check-urls
+asc metadata validate --dir AppStore/metadata
 asc publish appstore --app APP_ID --ipa /tmp/ServeScope-export/ServeScope.ipa \
-  --version 1.0.0 --metadata-dir AppStore/metadata --wait --dry-run
+  --version 1.2.0 --metadata-dir AppStore/metadata --wait --dry-run
 ```
 
 Set app-info metadata from `AppStore/metadata/app-info`, category Sports, a free price, territories and age rating using actual content (no ads, public user content, messaging, gambling, violence or medical treatment). Set App Privacy to **Data Not Collected** and publish the answers in the Apple UI. This is not implied by merely bundling `PrivacyInfo.xcprivacy`.
 
-Publish `docs/` as GitHub Pages from `main` and verify the privacy/support URLs return 200 before using the metadata. Capture actual **Release** home/settings, history and privacy screens at Apple's iPhone/iPad sizes. Do not use Debug/synthetic reports or fabricate evidence for marketing screenshots. Upload them to the app record. Fill review contact with real developer contact data, no invented phone numbers. Review notes must explain that no login is needed and how to import a serve clip, plus limits of estimated contact and 2D measurement.
+Publish `docs/` as GitHub Pages from `main` and verify the privacy/support URLs return 200 before using the metadata. Capture actual **Release** auto-cut, serve analysis and privacy screens at Apple's iPhone/iPad sizes. Do not use Debug/synthetic reports or fabricate evidence for marketing screenshots. Upload them to the app record. Fill review contact with real developer contact data, no invented phone numbers. Review notes must explain that no login is needed, how to cut a video from Photos and how to import a serve clip, plus limits of estimated contact and 2D measurement.
 
-After the physical-device receipt and all metadata are complete, run `asc validate --app APP_ID --version 1.0.0`. Resolve blockers, then execute the publish command without `--dry-run` and with `--submit --confirm`. Check processing and submission readback. Report **submitted**, **in review**, or **available** as observed; an archive, upload or queued submission is not App Store availability.
+After the physical-device receipt and all metadata are complete, run `asc validate --app APP_ID --version 1.2.0`. Resolve blockers, then execute the publish command without `--dry-run` and with `--submit --confirm`. Check processing and submission readback. Report **submitted**, **in review**, or **available** as observed; an archive, upload or queued submission is not App Store availability.

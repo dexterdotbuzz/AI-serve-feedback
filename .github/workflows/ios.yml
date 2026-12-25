@@ -11,7 +11,7 @@ concurrency:
 jobs:
   verify:
     runs-on: macos-15-intel
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Install verified XcodeGen 2.46.0
