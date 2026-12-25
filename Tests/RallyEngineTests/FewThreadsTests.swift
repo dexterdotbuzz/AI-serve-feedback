@@ -29,8 +29,9 @@ final class FewThreadsTests: XCTestCase {
         }
     }
 
+    /// After the last picture the reader is closed while it is still at work, and that waits for the system, too. Not every time, so this is done often.
     func testEvidencePicturesLeaveTheLastThreadToTheSystem() async throws {
-        try await check(leaving: 1) { [self] in try await writeEvidence() }
+        try await check(leaving: 1) { [self] in for _ in 0..<20 { try await writeEvidence() } }
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).count, 4)
     }
 

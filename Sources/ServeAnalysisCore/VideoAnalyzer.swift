@@ -85,7 +85,7 @@ enum VideoAnalyzer {
         guard reader.canAdd(output) else { throw AnalysisError.invalidVideo }
         reader.add(output)
         guard reader.startReading() else { throw reader.error ?? AnalysisError.unreadable }
-        defer { reader.cancelReading() }
+        defer { close(reader) }
         let request = VNDetectHumanBodyPoseRequest()
         let cropRequest = VNDetectHumanBodyPoseRequest()
         let imageContext = CIContext(options: [.cacheIntermediates: false])
@@ -171,7 +171,7 @@ enum VideoAnalyzer {
         guard reader.canAdd(output) else { throw AnalysisError.unreadable }
         reader.add(output)
         guard reader.startReading() else { throw reader.error ?? AnalysisError.unreadable }
-        defer { reader.cancelReading() }
+        defer { close(reader) }
         let context = CIContext(options: [.cacheIntermediates: false])
         var names = Array(repeating: Array(repeating: "", count: 4), count: serves.count)
         var index = 0
@@ -210,6 +210,12 @@ enum VideoAnalyzer {
         return await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async { continuation.resume(returning: output.copyNextSampleBuffer()) }
         }
+    }
+
+    /// Closing a reader that is still at work waits for the system in the same way. Nothing depends on when that is over.
+    private static func close(_ reader: AVAssetReader) {
+        nonisolated(unsafe) let reader = reader // Nobody else uses it any more.
+        DispatchQueue.global(qos: .userInitiated).async { reader.cancelReading() }
     }
 
     private static func makeReaderOutput(track: AVAssetTrack, composition: AVVideoComposition) -> AVAssetReaderVideoCompositionOutput {
