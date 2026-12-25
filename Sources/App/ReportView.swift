@@ -16,7 +16,7 @@ struct ReportView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 18) {
                     summary
                     if report.serves.isEmpty {
                         retake
