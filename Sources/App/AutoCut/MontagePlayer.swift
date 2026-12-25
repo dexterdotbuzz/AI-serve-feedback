@@ -20,7 +20,7 @@ final class MontagePlayer: ObservableObject {
     private var ticks: Any?
     private var status: NSKeyValueObservation?
     private var seekTarget: Double?
-    /// Set for as long as the system player is on screen.
+    /// The system player. It can outlive its time on screen for a moment.
     private weak var fullScreen: AVPlayerViewController?
 
     init() {
@@ -82,7 +82,7 @@ final class MontagePlayer: ObservableObject {
     }
 
     /// The full screen covers the page too, but there playing goes on.
-    func pageDisappeared() { if fullScreen == nil { player.pause() } }
+    func pageDisappeared() { if fullScreen?.presentingViewController == nil { player.pause() } }
 
     /// Hands the picture to the system player, with its own controls.
     func watchFullScreen() {
