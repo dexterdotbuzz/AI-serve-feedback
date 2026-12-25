@@ -1,3 +1,4 @@
+import Accelerate
 import AVFoundation
 import Testing
 @testable import RallyEngine
@@ -43,9 +44,7 @@ import Testing
         let from = AudioReader.position(a + 0.5), source = AudioReader.position(b + 0.5)
         return (-300...300).max { likeness($0) < likeness($1) }
         func likeness(_ shift: Int) -> Float {
-            var sum: Float = 0
-            for i in 0..<24_000 { sum += sound[from + shift + i] * original[source + i] }
-            return sum
+            vDSP.dot(sound[(from + shift)...].prefix(24_000), original[source...].prefix(24_000))
         }
     }
 
