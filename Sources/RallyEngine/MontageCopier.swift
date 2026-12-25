@@ -125,7 +125,7 @@ struct MontageCopier: @unchecked Sendable {
                 let from = part.start + (part.end - part.start) * Double(i) / Double(steps)
                 let to = part.start + (part.end - part.start) * Double(i + 1) / Double(steps)
                 let shift = part.source.start.seconds - part.start
-                var samples = try reader.sound(from: from + shift, to: to + shift)
+                var samples = try await Self.onAnotherThread { try reader.sound(from: from + shift, to: to + shift) }
                 // Counting from the start of the montage keeps rounding from adding up over many parts.
                 let wanted = (AudioReader.position(to) - written) * 2
                 samples = Array(samples.prefix(wanted)) + [Float](repeating: 0, count: max(0, wanted - samples.count))
@@ -140,6 +140,14 @@ struct MontageCopier: @unchecked Sendable {
             }
         }
         input.markAsFinished()
+    }
+
+    /// Reading pictures already keeps one of Swift's threads waiting. If reading sound took a second one, a device with two cores would have none left
+    /// for the system, which needs one to deliver either of them.
+    private static func onAnotherThread<Value>(_ work: @escaping () throws -> Value) async throws -> Value {
+        try await withCheckedThrowingContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async { continuation.resume(with: Result(catching: work)) }
+        }
     }
 
     /// Ten milliseconds of fading hide the click that two unrelated sounds make where they meet.

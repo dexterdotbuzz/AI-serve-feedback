@@ -3,7 +3,7 @@ import Testing
 @testable import RallyEngine
 
 /// Recordings can have holes in the sound, for example when a call comes in. Later hits must keep their place on the clock.
-struct AudioReaderTests {
+@Suite(.serialized) struct AudioReaderTests {
     /// Writes hiss with a click at each of `clicks`.
     private func recording(seconds: Double, clicks: [Double]) async throws -> URL {
         let rate = 48_000.0, packet = 1_024

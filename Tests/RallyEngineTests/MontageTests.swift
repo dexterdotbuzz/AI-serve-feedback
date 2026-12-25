@@ -2,7 +2,8 @@ import AVFoundation
 import Testing
 @testable import RallyEngine
 
-struct MontageTests {
+/// One at a time, like in the app. Whoever waits for a picture keeps one of Swift's threads, and the system stands still once none is left.
+@Suite(.serialized) struct MontageTests {
     /// Writes the clips and checks every picture and every stretch of sound against the original.
     private func check(_ movie: NumberedMovie, _ clips: [Clip], copied: Bool) async throws {
         let editor = try await MontageEditor(asset: AVURLAsset(url: movie.url))

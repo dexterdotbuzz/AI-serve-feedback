@@ -155,7 +155,7 @@ struct MatchAnalyzer: Sendable {
                     (part.upperBound - part.lowerBound, try await persistently { try watcher.follow(from: part.lowerBound, to: part.upperBound, home: home) })
                 }
             }
-            for _ in 0..<3 { startNext() }
+            for _ in 0..<Self.partsAtOnce(cores: ProcessInfo.processInfo.activeProcessorCount) { startNext() }
             var frames: [BodyFrame] = []
             var done = 0.0, unreadable = 0
             for try await finished in group {
@@ -169,6 +169,10 @@ struct MatchAnalyzer: Sendable {
             return frames.sorted { $0.time < $1.time }
         }
     }
+
+    /// Whoever waits for a picture keeps one of Swift's threads, and there are only as many as cores.
+    /// The system needs one as well: when all of them wait, no picture ever comes.
+    static func partsAtOnce(cores: Int) -> Int { min(3, max(1, cores - 1)) }
 
     static func couldBeHit(_ impact: Impact) -> Bool { impact.strength >= 6 || impact.low >= 12 }
 

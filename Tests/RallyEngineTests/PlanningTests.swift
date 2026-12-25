@@ -22,6 +22,11 @@ struct PlanningTests {
         #expect(MatchAnalyzer.partsWorthWatching(impacts: [impact(20, 5.5)], duration: 60).isEmpty)
     }
 
+    /// With every thread waiting for a picture, none ever comes: the system needs a thread to deliver it.
+    @Test func olderDevicesKeepAThreadFreeWhileWatching() {
+        #expect([1, 2, 3, 4, 6, 10].map(MatchAnalyzer.partsAtOnce) == [1, 1, 2, 3, 3, 3])
+    }
+
     @Test func landmarksSpreadOverTheVideo() {
         let times = MatchAnalyzer.landmarks(in: (0..<160).map { impact(Double($0) * 10, Float(10 + $0 % 5)) }, duration: 1_600)
         #expect(times.count == 16)
