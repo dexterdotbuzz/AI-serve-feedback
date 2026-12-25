@@ -70,10 +70,14 @@ final class EditStoreTests: XCTestCase {
     func testAnImportCancelledWhileTheVideoIsOpenedLeavesNothingBehind() async throws {
         let root = directory.appendingPathComponent("edits")
         let store = EditStore(root: root)
-        for turns in [0, 1, 2, 4, 8] {
+        for turns in 0...8 {
             let picked = try RallyFixture.copy(to: directory)
             let adding = Task { try await store.add(picked, assetID: nil) }
-            for _ in 0..<turns { await Task.yield() }
+            // Other threads go on while this one, the main thread, is busy. So the import is cancelled at every point where it has to come back here.
+            for _ in 0..<turns {
+                await Task.yield()
+                usleep(20_000)
+            }
             // On a quick machine the import may be complete by now.
             if let edit = store.edits.first { store.remove(edit.id); continue }
             adding.cancel()

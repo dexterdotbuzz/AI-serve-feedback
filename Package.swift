@@ -9,6 +9,6 @@ let package = Package(
         .target(name: "ServeAnalysisCore", path: "Sources/ServeAnalysisCore"),
         .testTarget(name: "ServeAnalysisCoreTests", dependencies: ["ServeAnalysisCore"], path: "Tests/CoreTests"),
         .target(name: "RallyEngine", path: "Sources/RallyEngine"),
-        .testTarget(name: "RallyEngineTests", dependencies: ["RallyEngine"], path: "Tests/RallyEngineTests", resources: [.copy("Fixtures")])
+        .testTarget(name: "RallyEngineTests", dependencies: ["RallyEngine", "ServeAnalysisCore"], path: "Tests/RallyEngineTests", resources: [.copy("Fixtures")])
     ]
 )

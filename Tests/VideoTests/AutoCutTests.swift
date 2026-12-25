@@ -99,15 +99,19 @@ final class AutoCutTests: XCTestCase {
             } catch { problem = error }
         }
         try await wait(for: "the request", seconds: 5) { answer != nil }
-        loading.completedUnitCount = 1
-        XCTAssertEqual(reports, [0.5])
+        // The progress may be followed only a moment later, so it moves until somebody notices.
+        try await wait(for: "the progress", seconds: 5) {
+            loading.completedUnitCount = 1 - loading.completedUnitCount
+            return reports.last == 0.5
+        }
+        let heard = reports
         reading.cancel()
         try await wait(for: "the end", seconds: 5) { problem != nil }
         XCTAssertTrue(problem is CancellationError)
         XCTAssertTrue(loading.isCancelled)
 
         loading.completedUnitCount = 2
-        XCTAssertEqual(reports, [0.5], "The next import must not be told about this one")
+        XCTAssertEqual(reports, heard, "The next import must not be told about this one")
         let late = TemporaryVideos.file()
         try Data("late".utf8).write(to: late)
         answer?(.success(late))
