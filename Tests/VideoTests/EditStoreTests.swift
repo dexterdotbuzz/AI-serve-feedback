@@ -66,6 +66,27 @@ final class EditStoreTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: broken.path))
     }
 
+    /// The picker is done by then, but the length of the video still has to be read from the file.
+    func testAnImportCancelledWhileTheVideoIsOpenedLeavesNothingBehind() async throws {
+        let root = directory.appendingPathComponent("edits")
+        let store = EditStore(root: root)
+        for turns in [0, 1, 2, 4, 8] {
+            let picked = try RallyFixture.copy(to: directory)
+            let adding = Task { try await store.add(picked, assetID: nil) }
+            for _ in 0..<turns { await Task.yield() }
+            // On a quick machine the import may be complete by now.
+            if let edit = store.edits.first { store.remove(edit.id); continue }
+            adding.cancel()
+            do {
+                _ = try await adding.value
+                XCTFail("Kept although it was cancelled after \(turns) turns")
+            } catch { XCTAssertTrue(error is CancellationError, "\(error)") }
+            XCTAssertTrue(store.edits.isEmpty)
+            XCTAssertEqual(try contents(root), [])
+            XCTAssertFalse(FileManager.default.fileExists(atPath: picked.path))
+        }
+    }
+
     func testAnInterruptedImportIsClearedAndADamagedRecordHidesNoOther() async throws {
         let root = directory.appendingPathComponent("edits")
         let store = EditStore(root: root)

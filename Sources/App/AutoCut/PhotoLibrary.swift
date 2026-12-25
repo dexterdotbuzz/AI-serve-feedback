@@ -120,7 +120,6 @@ final class VideoImport: ObservableObject {
                 let file = try await PhotoLibrary.read(item) { value in
                     Task { @MainActor in if self.fraction != nil { self.fraction = value } }
                 }
-                if Task.isCancelled { return try FileManager.default.removeItem(at: file) }
                 open(try await store.add(file, assetID: item.itemIdentifier).id)
             } catch {
                 if !Task.isCancelled { store.error = Self.explain(error) }

@@ -3,6 +3,22 @@ import CoreImage
 import Vision
 import simd
 
+extension AVAsset {
+    /// Does work that begins with loading facts from this video. Once the task is cancelled, loading ends at once and nothing but the cancellation is reported.
+    func unlessCancelled<Result>(_ work: () async throws -> Result) async throws -> Result {
+        try Task.checkCancellation()
+        return try await withTaskCancellationHandler {
+            do { return try await work() } catch {
+                // AVFoundation reports an error of its own after `cancelLoading`.
+                try Task.checkCancellation()
+                throw error
+            }
+        } onCancel: {
+            cancelLoading()
+        }
+    }
+}
+
 /// The video track facts needed to look at upright frames.
 struct VideoSource: @unchecked Sendable {
     let asset: AVAsset

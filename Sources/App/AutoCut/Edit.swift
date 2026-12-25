@@ -66,10 +66,15 @@ final class EditStore: ObservableObject {
     func add(_ file: URL, assetID: String?) async throws -> Edit {
         defer { try? FileManager.default.removeItem(at: file) }
         let asset = AVURLAsset(url: file)
-        guard try await !asset.loadTracks(withMediaType: .video).isEmpty else { throw MatchError.noVideo }
-        let (duration, created) = try await asset.load(.duration, .creationDate)
+        let (duration, recordedAt) = try await asset.unlessCancelled {
+            guard try await !asset.loadTracks(withMediaType: .video).isEmpty else { throw MatchError.noVideo }
+            let (duration, created) = try await asset.load(.duration, .creationDate)
+            return (duration.seconds, try await created?.load(.dateValue))
+        }
+        // Nothing waits from here on, so a cancelled import is either not there at all or was complete before.
+        try Task.checkCancellation()
         let edit = Edit(
-            id: UUID(), assetID: assetID, addedAt: Date(), recordedAt: try await created?.load(.dateValue), duration: duration.seconds,
+            id: UUID(), assetID: assetID, addedAt: Date(), recordedAt: recordedAt, duration: duration,
             videoName: "video." + (file.pathExtension.isEmpty ? "mov" : file.pathExtension.lowercased())
         )
         do {

@@ -32,7 +32,7 @@ struct MatchAnalyzer: Sendable {
     var interruptions: @Sendable () async -> Int = { 0 }
 
     func analyze(_ asset: AVAsset, progress: @escaping @Sendable (Progress) -> Void = { _ in }) async throws -> MatchReport {
-        try await trace(asset, progress: progress).report
+        try await asset.unlessCancelled { try await trace(asset, progress: progress).report }
     }
 
     /// Everything the detector saw, for tuning on the Mac.

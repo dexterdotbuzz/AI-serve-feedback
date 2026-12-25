@@ -1,4 +1,4 @@
-import Foundation
+import AVFoundation
 import Testing
 @testable import RallyEngine
 
@@ -53,5 +53,16 @@ struct InterruptionTests {
             }
         }
         #expect(counter.tries == 1)
+    }
+
+    @Test func aCancelledAnalysisDoesNotEvenOpenTheVideo() async {
+        let missing = AVURLAsset(url: URL(fileURLWithPath: "/missing.mov"))
+        let task = Task.detached {
+            // Only begin once it is cancelled, whatever the scheduler does.
+            while !Task.isCancelled { await Task.yield() }
+            return try await MatchAnalyzer().analyze(missing)
+        }
+        task.cancel()
+        await #expect(throws: CancellationError.self) { try await task.value }
     }
 }
