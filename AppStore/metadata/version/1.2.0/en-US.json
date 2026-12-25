@@ -3,5 +3,5 @@
   "keywords": "tennis,rally,highlights,auto cut,video,editor,match,serve,coach,practice,slow motion,offline",
   "promotionalText": "Pick a tennis video, tap once, and keep only the rallies. Every rally plus a one-minute highlight, edited on your device.",
   "supportUrl": "https://dexterdotbuzz.github.io/AI-serve-feedback/support.html",
-  "whatsNew": "New: Auto-cut. Pick a match, practice or lesson video and tap once. ServeScope removes ball pickup and breaks and makes two videos: every rally, and a highlight of about a minute. Preview, take out wrong rallies and save to Photos. Everything runs on your device.\n\nServe analysis is now the second tab, with your practice history inside."
+  "whatsNew": "New: Auto-cut. Pick a match, practice or lesson video and tap once. ServeScope removes ball pickup and breaks and makes two videos: every rally, and a highlight of about a minute. Preview, take out wrong rallies and save to Photos. Everything runs on your device.\n\nServe analysis is now the second tab, with your practice history inside.\n\nFixed: a serve report could stop responding after you closed the player comparison and scrolled."
 }
