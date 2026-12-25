@@ -13,7 +13,8 @@ struct NumberedMovie {
     let noise: [Float]
     private let lead: CMTime
 
-    init(seconds: Int, keyframeEvery: Int, lead: CMTime = CMTime(value: 69, timescale: 600)) async throws {
+    /// - Parameter soundSeconds: How long the sound lasts, when it should stop before the picture.
+    init(seconds: Int, soundSeconds: Int? = nil, keyframeEvery: Int, lead: CMTime = CMTime(value: 69, timescale: 600)) async throws {
         url = FileManager.default.temporaryDirectory.appending(path: "numbered-\(UUID().uuidString).mov")
         self.lead = lead
         var random = SystemRandomNumberGenerator()
@@ -21,12 +22,13 @@ struct NumberedMovie {
         self.noise = noise
 
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+        var compression: [String: Any] = [AVVideoAverageBitRateKey: 1_500_000, AVVideoMaxKeyFrameIntervalKey: keyframeEvery, AVVideoAllowFrameReorderingKey: true]
+        let hevc = Self.abilities(of: kCMVideoCodecType_HEVC)
+        // Asking an encoder for something it does not know raises an exception.
+        if hevc?[kVTCompressionPropertyKey_AllowOpenGOP as String] != nil { compression[kVTCompressionPropertyKey_AllowOpenGOP as String] = true }
         let video = AVAssetWriterInput(mediaType: .video, outputSettings: [
-            AVVideoCodecKey: AVVideoCodecType.hevc, AVVideoWidthKey: Self.width, AVVideoHeightKey: Self.height,
-            AVVideoCompressionPropertiesKey: [
-                AVVideoAverageBitRateKey: 1_500_000, AVVideoMaxKeyFrameIntervalKey: keyframeEvery, AVVideoAllowFrameReorderingKey: true,
-                kVTCompressionPropertyKey_AllowOpenGOP as String: true,
-            ] as [String: Any],
+            AVVideoCodecKey: hevc == nil ? AVVideoCodecType.h264 : .hevc, AVVideoWidthKey: Self.width, AVVideoHeightKey: Self.height,
+            AVVideoCompressionPropertiesKey: compression,
         ])
         video.mediaTimeScale = 600
         let pixels = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: video, sourcePixelBufferAttributes: [
@@ -64,7 +66,7 @@ struct NumberedMovie {
                 videoInput.markAsFinished()
             }
             group.addTask {
-                for second in 0..<seconds {
+                for second in 0..<(soundSeconds ?? seconds) {
                     try await wait { audioInput.isReadyForMoreMediaData }
                     let block = try CMBlockBuffer(length: 48_000 * 4, flags: .assureMemoryNow)
                     try noise[second * 48_000..<(second + 1) * 48_000].withUnsafeBytes { try block.replaceDataBytes(with: $0) }
@@ -79,6 +81,15 @@ struct NumberedMovie {
         }
         await writer.finishWriting()
         if let error = writer.error { throw error }
+    }
+
+    /// What this Mac can do in a video format, or nil when it cannot write it. Virtual machines may lack the encoder phones have.
+    private static func abilities(of codec: CMVideoCodecType) -> [String: Any]? {
+        var properties: CFDictionary?
+        let status = VTCopySupportedPropertyDictionaryForEncoder(
+            width: Int32(width), height: Int32(height), codecType: codec, encoderSpecification: nil, encoderIDOut: nil, supportedPropertiesOut: &properties
+        )
+        return status == noErr ? properties as? [String: Any] : nil
     }
 
     /// The number of the picture on screen at a given time.

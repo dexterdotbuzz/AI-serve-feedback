@@ -34,7 +34,11 @@ actor MontageEditor {
     private let bytesPerSecond: Double
     /// Nil when this video can only be cut by compressing it again.
     private let index: FrameIndex?
-    private var knownRanges: [Clip: CMTimeRange] = [:]
+    private var knownRanges: [Request: CMTimeRange] = [:]
+    private struct Request: Hashable {
+        let clip: Clip
+        let limit: Double
+    }
 
     init(asset: AVAsset) async throws {
         guard let video = try await asset.loadTracks(withMediaType: .video).first else { throw MatchError.noVideo }
@@ -50,6 +54,7 @@ actor MontageEditor {
         index = try await FrameIndex(asset: asset, track: video)
     }
 
+    /// - Parameter clips: In the order of the video.
     func montage(of clips: [Clip]) throws -> Montage {
         let copyable = try copyableRanges(for: clips)
         let ranges = copyable ?? clips.map { clip in
@@ -72,14 +77,23 @@ actor MontageEditor {
     }
 
     private func copyableRanges(for clips: [Clip]) throws -> [CMTimeRange]? {
-        guard let index else { return nil }
         var ranges: [CMTimeRange] = []
-        for clip in clips {
-            if knownRanges[clip] == nil { knownRanges[clip] = try index.copyableRange(for: clip) }
-            guard let range = knownRanges[clip] else { return nil }
+        for clip in clips.reversed() {
+            guard var range = try copyableRange(for: clip, until: .positiveInfinity) else { return nil }
+            // The next clip starts on a keyframe, often a little early. Stop before it, or the same moment would be shown twice.
+            if let next = ranges.last, next.start < range.end {
+                guard let shorter = try copyableRange(for: clip, until: next.start) else { return nil }
+                range = shorter
+            }
             ranges.append(range)
         }
-        return ranges
+        return ranges.reversed()
+    }
+
+    private func copyableRange(for clip: Clip, until limit: CMTime) throws -> CMTimeRange? {
+        let request = Request(clip: clip, limit: limit.seconds)
+        if knownRanges[request] == nil { knownRanges[request] = try index?.copyableRange(for: clip, until: limit) }
+        return knownRanges[request]
     }
 
     /// Writes a QuickTime file. Pictures are copied when possible, which takes seconds and loses nothing; otherwise they are compressed again.
@@ -91,6 +105,7 @@ actor MontageEditor {
                     return try await MontageCopier(index: index, audio: audio, transform: transform).write(montage, to: url, progress: progress)
                 } catch {
                     try Task.checkCancellation()
+                    guard Self.isWorthCompressing(after: error) else { throw error }
                     try? FileManager.default.removeItem(at: url)
                 }
             }
@@ -99,6 +114,14 @@ actor MontageEditor {
             try? FileManager.default.removeItem(at: url)
             throw error
         }
+    }
+
+    /// Copying fails when a video holds something unusual, and compressing gets around that. It cannot make up for a full disk or an interruption.
+    static func isWorthCompressing(after error: Error) -> Bool {
+        // Disk full, media services reset, decoder busy, encoder busy, operation interrupted. macOS has no names for some of them.
+        let passing = [-11807, -11819, -11839, -11840, -11847]
+        let error = error as NSError
+        return error.domain != AVFoundationErrorDomain || !passing.contains(error.code)
     }
 
     private func compress(_ montage: Montage, to url: URL, progress: @escaping @Sendable (Double) -> Void) async throws {

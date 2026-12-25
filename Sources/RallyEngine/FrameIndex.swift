@@ -63,8 +63,9 @@ struct FrameIndex {
 
     /// The span closest to `clip` that can be copied: it starts on a keyframe and ends where nothing stored later is shown earlier.
     /// Nil when the video has no such place nearby.
-    func copyableRange(for clip: Clip) throws -> CMTimeRange? {
-        guard let start = try keyframe(near: clip), let end = try clearEnd(near: clip.end), start < end else { return nil }
+    /// - Parameter limit: The latest moment it may end.
+    func copyableRange(for clip: Clip, until limit: CMTime = .positiveInfinity) throws -> CMTimeRange? {
+        guard let start = try keyframe(near: clip), let end = try clearEnd(near: clip.end, until: limit), start < end else { return nil }
         return CMTimeRange(start: start, end: end)
     }
 
@@ -76,7 +77,8 @@ struct FrameIndex {
         return closest(to: clip.start, among: keys.map(\.time), reach: reach)
     }
 
-    private func clearEnd(near time: Double) throws -> CMTime? {
+    private func clearEnd(near wanted: Double, until limit: CMTime) throws -> CMTime? {
+        let time = min(wanted, limit.seconds)
         let frames = try frames(around: time, reach: 0.8)
         guard let last = frames.max(by: { $0.time < $1.time }) else { return nil }
         var ends = [last.time + last.duration]
@@ -87,7 +89,7 @@ struct FrameIndex {
             if earliestLater.isNumeric, latest < earliestLater { ends.append(earliestLater) }
             earliestLater = min(earliestLater, frame.time)
         }
-        return closest(to: time, among: ends, reach: 0.5)
+        return closest(to: time, among: ends.filter { $0 <= limit }, reach: 0.5)
     }
 
     private func frames(around time: Double, reach: Double) throws -> [Frame] {

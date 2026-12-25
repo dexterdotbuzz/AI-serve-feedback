@@ -16,10 +16,10 @@ struct PlayerWatcher: Sendable {
         let shortSide = min(source.size.x, source.size.y)
         for fraction: [Float] in [[0.9, 0.5], [0.3]] {
             let patches = fraction.flatMap { Patch.grid(height: shortSide * $0, in: source.size) }
-            let rough = try look(at: times) { finder, buffer, time in
+            let rough = try look(at: times, needed: (times.count + 1) / 2) { finder, buffer, time in
                 try patches.compactMap { try finder.nearestPlayer(in: buffer, of: source, patch: $0, time: time) }.max { $0.torso < $1.torso }
             }
-            guard rough.count * 2 >= times.count, let size = median(rough.map(\.torso)) else { continue }
+            guard let size = median(rough.map(\.torso)) else { continue }
             // Look again at the right zoom: sizes read from a loose patch are off by a few percent.
             let sharp = try look(at: times) { finder, buffer, time in
                 guard let first = rough.first(where: { $0.time == time }) else { return nil }
@@ -34,10 +34,12 @@ struct PlayerWatcher: Sendable {
         return nil
     }
 
-    private func look(at times: [Double], _ body: (BodyFinder, CVPixelBuffer, Double) throws -> BodyFrame?) throws -> [BodyFrame] {
+    /// - Parameter needed: Finds nothing unless the player shows up this many times, and stops as soon as that is out of reach.
+    private func look(at times: [Double], needed: Int = 0, _ body: (BodyFinder, CVPixelBuffer, Double) throws -> BodyFrame?) throws -> [BodyFrame] {
         let finder = BodyFinder()
         var found: [BodyFrame] = []
-        for time in times {
+        for (i, time) in times.enumerated() {
+            guard found.count + times.count - i >= needed else { return [] }
             try Task.checkCancellation()
             try autoreleasepool {
                 let (reader, output) = try source.reader(from: time, to: min(source.duration, time + 0.2))
@@ -46,7 +48,7 @@ struct PlayerWatcher: Sendable {
                 if let frame = try body(finder, buffer, time) { found.append(frame) }
             }
         }
-        return found
+        return found.count >= needed ? found : []
     }
 
     /// Follows the player from `start` to `end`, about fifteen looks per second.

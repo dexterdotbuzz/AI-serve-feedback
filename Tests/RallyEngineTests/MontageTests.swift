@@ -9,9 +9,11 @@ struct MontageTests {
         let montage = try await editor.montage(of: clips)
         #expect(montage.isCopyable == copied)
         #expect(montage.parts.map(\.rally) == clips.map(\.rally))
-        for (part, clip) in zip(montage.parts, clips) {
+        let nextStarts = montage.parts.dropFirst().map(\.source.start.seconds) + [.infinity]
+        for (part, (clip, next)) in zip(montage.parts, zip(clips, nextStarts)) {
             #expect(abs(part.source.start.seconds - clip.start) < (clip.start == 0 ? 1.1 : 0.6))
-            #expect(abs(part.source.end.seconds - clip.end) < 0.2)
+            #expect(part.source.end.seconds < next + 0.001, "rally \(part.rally) shows a moment that the next one shows again")
+            #expect(abs(part.source.end.seconds - min(clip.end, next)) < 0.2)
         }
 
         let file = FileManager.default.temporaryDirectory.appending(path: "montage-\(UUID().uuidString).mov")
@@ -68,6 +70,35 @@ struct MontageTests {
         let movie = try await NumberedMovie(seconds: 12, keyframeEvery: 1_000)
         defer { try? FileManager.default.removeItem(at: movie.url) }
         try await check(movie, [Clip(rally: 1, start: 2.5, end: 5), Clip(rally: 2, start: 7, end: 9.5)], copied: false)
+    }
+
+    /// Recordings may lose their sound before the picture ends. That must not cost the video.
+    @Test func missingSoundAtTheEndBecomesSilence() async throws {
+        let movie = try await NumberedMovie(seconds: 24, soundSeconds: 8, keyframeEvery: 32)
+        defer { try? FileManager.default.removeItem(at: movie.url) }
+        let asset = AVURLAsset(url: movie.url)
+        #expect(try await asset.load(.duration).seconds > 23)
+        _ = try await MatchAnalyzer().listen(to: asset, duration: 24) { _ in }
+
+        let editor = try await MontageEditor(asset: asset)
+        let montage = try await editor.montage(of: [Clip(rally: 1, start: 5, end: 11), Clip(rally: 2, start: 16, end: 20)])
+        let file = FileManager.default.temporaryDirectory.appending(path: "quiet-\(UUID().uuidString).mov")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try await editor.write(montage, to: file)
+        let written = AVURLAsset(url: file)
+        #expect(abs(try await written.load(.duration).seconds - montage.duration) < 0.03)
+        let sound = try AudioReader(asset: written, track: try #require(try await AudioReader.plainTrack(in: written))).sound(from: 0, to: montage.duration)
+        func loudness(_ range: Range<Double>) -> Float { sound[AudioReader.position(range.lowerBound)..<AudioReader.position(range.upperBound)].map(abs).max() ?? 0 }
+        #expect(loudness(0.5..<2) > 0.1)
+        #expect(loudness(4..<montage.duration - 0.1) < 0.01)
+    }
+
+    /// Compressing an hour of play takes long and costs quality, so it has to be able to help.
+    @Test func onlyCompressesWhenThePicturesAreToBlame() {
+        #expect(MontageEditor.isWorthCompressing(after: MatchError.unreadable))
+        #expect(MontageEditor.isWorthCompressing(after: AVError(.unknown)))
+        #expect(!MontageEditor.isWorthCompressing(after: AVError(.diskFull)))
+        #expect(!MontageEditor.isWorthCompressing(after: NSError(domain: AVFoundationErrorDomain, code: -11847)), "interrupted by the system")
     }
 
     @Test func cancellingLeavesNoFileBehind() async throws {
