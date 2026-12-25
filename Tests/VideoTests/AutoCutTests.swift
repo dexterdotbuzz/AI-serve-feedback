@@ -87,21 +87,27 @@ final class AutoCutTests: XCTestCase {
     /// The photo picker may stay silent after it was told to stop.
     func testACancelledImportReturnsAtOnceAndALateVideoIsDropped() async throws {
         var answer: ((Result<URL, Error>) -> Void)?
-        let loading = Progress(totalUnitCount: 1)
+        var problem: Error?
+        nonisolated(unsafe) var reports: [Double] = []
+        let loading = Progress(totalUnitCount: 2)
         let reading = Task {
-            try await PhotoLibrary.read(progress: { _ in }) {
-                answer = $0
-                return loading
-            }
+            do {
+                _ = try await PhotoLibrary.read(progress: { reports.append($0) }) {
+                    answer = $0
+                    return loading
+                }
+            } catch { problem = error }
         }
         try await wait(for: "the request", seconds: 5) { answer != nil }
+        loading.completedUnitCount = 1
+        XCTAssertEqual(reports, [0.5])
         reading.cancel()
-        do {
-            _ = try await reading.value
-            XCTFail("Nothing was read")
-        } catch { XCTAssertTrue(error is CancellationError) }
+        try await wait(for: "the end", seconds: 5) { problem != nil }
+        XCTAssertTrue(problem is CancellationError)
         XCTAssertTrue(loading.isCancelled)
 
+        loading.completedUnitCount = 2
+        XCTAssertEqual(reports, [0.5], "The next import must not be told about this one")
         let late = TemporaryVideos.file()
         try Data("late".utf8).write(to: late)
         answer?(.success(late))
@@ -241,7 +247,7 @@ final class AutoCutTests: XCTestCase {
         XCTAssertEqual(store.edit(edit.id)?.isSaved, false, "After another change the saved videos are out of date")
     }
 
-    /// The button can be tapped before the removal has reached the videos.
+    /// The button can be tapped before the removal has reached the videos, or even the button itself.
     func testSavingRightAfterRemovingARallyLeavesItOut() async throws {
         let edit = try await finishedEdit()
         var lengths: [Double] = []
@@ -251,7 +257,7 @@ final class AutoCutTests: XCTestCase {
         await model.open(edit, in: store)
         let removal = Task { await model.toggle(2, of: edit, in: store) }
         while store.edit(edit.id)?.removed.isEmpty == true { await Task.yield() }
-        await model.save(try XCTUnwrap(store.edit(edit.id)), in: store)
+        await model.save(edit, in: store)
         await removal.value
 
         XCTAssertEqual(lengths.count, 2)
@@ -265,6 +271,8 @@ final class AutoCutTests: XCTestCase {
         var deliveries = 0
         let model = ReviewModel { _ in deliveries += 1 }
         await model.open(edit, in: store)
+        // Two quick taps
+        model.startSaving(edit, in: store)
         model.startSaving(edit, in: store)
         try await wait(for: "the start", seconds: 5) { model.isSaving }
         model.cancelSaving()

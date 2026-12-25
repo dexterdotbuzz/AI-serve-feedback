@@ -73,17 +73,18 @@ enum PhotoLibrary {
         func follow(_ progress: Progress, _ report: @escaping @Sendable (Double) -> Void) {
             let isLate = lock.withLock {
                 self.progress = progress
-                watching = progress.observe(\.fractionCompleted) { progress, _ in report(progress.fractionCompleted) }
+                if waiting != nil { watching = progress.observe(\.fractionCompleted) { progress, _ in report(progress.fractionCompleted) } }
                 return isCancelled
             }
             if isLate { progress.cancel() }
         }
 
         func finish(_ result: Result<URL, Error>) {
-            let waiting = lock.withLock {
-                defer { self.waiting = nil }
-                return self.waiting
+            let (waiting, watching) = lock.withLock {
+                defer { (self.waiting, self.watching) = (nil, nil) }
+                return (self.waiting, self.watching)
             }
+            watching?.invalidate()
             if let waiting { return waiting.resume(with: result) }
             // The user has stopped waiting, so a video that still arrives must not stay behind.
             if case .success(let file) = result { try? FileManager.default.removeItem(at: file) }

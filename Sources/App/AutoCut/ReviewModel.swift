@@ -102,11 +102,19 @@ final class ReviewModel: ObservableObject {
 
     // MARK: Saving
 
-    func startSaving(_ edit: Edit, in store: EditStore) { saveTask = Task { await save(edit, in: store) } }
+    func startSaving(_ edit: Edit, in store: EditStore) {
+        guard saveTask == nil else { return }
+        saveTask = Task {
+            await save(edit, in: store)
+            saveTask = nil
+        }
+    }
+
     func cancelSaving() { saveTask?.cancel() }
 
-    func save(_ edit: Edit, in store: EditStore) async {
-        guard let editor, !isSaving else { return }
+    func save(_ shown: Edit, in store: EditStore) async {
+        // The page may not have been drawn again since the last change, so what it hands over can be out of date.
+        guard let editor, !isSaving, let edit = store.edit(shown.id) else { return }
         screen.player.pause()
         saving = 0
         saveProblem = nil
