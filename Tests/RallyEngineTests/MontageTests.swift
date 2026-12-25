@@ -1,5 +1,6 @@
 import Accelerate
 import AVFoundation
+import os
 import Testing
 @testable import RallyEngine
 
@@ -72,6 +73,21 @@ import Testing
         let movie = try await NumberedMovie(seconds: 12, keyframeEvery: 1_000)
         defer { try? FileManager.default.removeItem(at: movie.url) }
         try await check(movie, [Clip(rally: 1, start: 2.5, end: 5), Clip(rally: 2, start: 7, end: 9.5)], copied: false)
+    }
+
+    /// Whoever shows the progress draws a page again each time, and an hour has more than a hundred thousand pictures.
+    @Test func tellsItsProgressForEveryPercentAndNotForEveryPicture() async throws {
+        let movie = try await NumberedMovie(seconds: 12, keyframeEvery: 32)
+        let file = FileManager.default.temporaryDirectory.appending(path: "montage-\(UUID().uuidString).mov")
+        defer { for url in [movie.url, file] { try? FileManager.default.removeItem(at: url) } }
+        let editor = try await MontageEditor(asset: AVURLAsset(url: movie.url))
+        let montage = try await editor.montage(of: [Clip(rally: 1, start: 0, end: 12)])
+        let told = OSAllocatedUnfairLock(initialState: [Double]())
+        try await editor.write(montage, to: file) { fraction in told.withLock { $0.append(fraction) } }
+        let fractions = told.withLock { $0 }
+        #expect(fractions == fractions.sorted())
+        #expect((30...101).contains(fractions.count), "of \(12 * NumberedMovie.fps) pictures")
+        #expect(fractions.last == 1)
     }
 
     /// Recordings may lose their sound before the picture ends. That must not cost the video.

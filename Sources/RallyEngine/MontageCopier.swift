@@ -176,6 +176,7 @@ struct MontageCopier: @unchecked Sendable {
         private let progress: @Sendable (Double) -> Void
         private let lock = NSLock()
         private var reached: [ObjectIdentifier: Double] = [:]
+        private var told = 0.0
 
         init(writer: AVAssetWriter, total: Double, tracks: Int, progress: @escaping @Sendable (Double) -> Void) {
             self.writer = writer
@@ -195,12 +196,15 @@ struct MontageCopier: @unchecked Sendable {
             report(time, for: input)
         }
 
+        /// Once for each percent. There can be a hundred thousand pictures, and whoever shows the progress draws a page again each time.
         private func report(_ time: Double, for input: AVAssetWriterInput) {
-            let fraction = lock.withLock {
+            lock.withLock {
                 reached[ObjectIdentifier(input)] = time
-                return reached.values.reduce(0, +) / (total * Double(tracks))
+                let fraction = min(1, reached.values.reduce(0, +) / (total * Double(tracks)))
+                guard fraction >= told + 0.01 else { return }
+                told = fraction
+                progress(fraction)
             }
-            progress(min(1, fraction))
         }
     }
 }
