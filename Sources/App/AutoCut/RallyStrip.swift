@@ -12,8 +12,8 @@ struct RallyStrip: View {
 
     var body: some View {
         Canvas { context, size in
-            let width = max(40, size.width * rally.duration / max(longest, 1))
-            func x(_ time: Double) -> CGFloat { width * (time - rally.start) / max(rally.duration, 0.001) }
+            let width = max(40, size.width * CGFloat(rally.duration / max(longest, 1)))
+            func x(_ time: Double) -> CGFloat { width * CGFloat((time - rally.start) / max(rally.duration, 0.001)) }
             let whole = CGRect(x: 0, y: 0, width: width, height: size.height)
             context.fill(Path(roundedRect: whole, cornerRadius: 4), with: .color(Court.surround))
             if let used {
@@ -52,7 +52,7 @@ struct MontageTimeline: View {
     var body: some View {
         GeometryReader { space in
             Canvas { context, size in
-                func x(_ time: Double) -> CGFloat { size.width * time / max(montage.duration, 0.001) }
+                func x(_ time: Double) -> CGFloat { size.width * CGFloat(time / max(montage.duration, 0.001)) }
                 for part in montage.parts {
                     let gap = min(1.5, (x(part.end) - x(part.start)) / 4)
                     let court = CGRect(x: x(part.start) + gap, y: 4, width: x(part.end) - x(part.start) - gap * 2, height: size.height - 8)
@@ -65,7 +65,7 @@ struct MontageTimeline: View {
                 Court.drawBall(at: CGPoint(x: min(max(x(time), 6), size.width - 6), y: size.height / 2), radius: 6, context: context)
             }
             .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).onChanged { seek(montage.duration * min(max($0.location.x / space.size.width, 0), 1)) })
+            .gesture(DragGesture(minimumDistance: 0).onChanged { seek(montage.duration * Double(min(max($0.location.x / space.size.width, 0), 1))) })
         }
         .frame(height: 30)
         .accessibilityElement()

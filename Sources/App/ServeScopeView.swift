@@ -58,6 +58,8 @@ struct ServeScopeView: View {
             .navigationBarHidden(true)
             .navigationDestination(for: UUID.self) { EditScreen(id: $0, store: edits) }
             .onChange(of: scenePhase) { if $0 == .background { store.cancel() } }
+            // Keeps what scrolls by from running into the clock.
+            .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 0).background(CourtStyle.background) }
             .safeAreaInset(edge: .bottom) { navigation }
             .sheet(isPresented: $photos) {
                 VideoLibraryPicker(onCancel: { photos = false }) { result in
