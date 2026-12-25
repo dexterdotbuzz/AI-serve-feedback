@@ -170,6 +170,27 @@ final class AutoCutTests: XCTestCase {
         XCTAssertEqual(model.montages[.highlight]?.parts.map(\.rally), [1, 3])
     }
 
+    /// Whoever leaves the page, or changes the tab, stops the opening. The page can come back, and then it opens the video after all.
+    func testLeavingWhileTheVideoIsBeingOpenedStopsItAndComingBackOpensIt() async throws {
+        let edit = try await finishedEdit()
+        for turns in 0...6 {
+            let model = ReviewModel()
+            let opening = Task { await model.open(edit, in: store) }
+            // Other threads go on while this one, the main thread, is busy. So it is stopped at every point where it has to come back here.
+            for _ in 0..<turns {
+                await Task.yield()
+                usleep(20_000)
+            }
+            opening.cancel()
+            await opening.value
+            if turns < 2 { XCTAssertTrue(model.montages.isEmpty, "Went on although it was stopped after \(turns) turns") }
+            XCTAssertNil(model.problem, "Leaving says nothing about the video")
+            await model.open(edit, in: store)
+            XCTAssertEqual(model.montages[.all]?.parts.map(\.rally), [1, 2, 3], "after \(turns) turns")
+            XCTAssertEqual(model.montages[.highlight]?.parts.map(\.rally), [1, 2, 3], "after \(turns) turns")
+        }
+    }
+
     /// Rallies can be taken out faster than the player finds its place, and all of them can go.
     func testThePlayerEndsUpWhereItWasSentAlsoWhenTheVideoChangesInBetween() async throws {
         let editor = try await MontageEditor(asset: AVURLAsset(url: try RallyFixture.copy(to: directory)))

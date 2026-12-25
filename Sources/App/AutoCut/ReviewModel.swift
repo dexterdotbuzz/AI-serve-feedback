@@ -43,8 +43,12 @@ final class ReviewModel: ObservableObject {
 
     func open(_ edit: Edit, in store: EditStore) async {
         guard editor == nil else { return }
+        let asset = AVURLAsset(url: store.video(of: edit))
         do {
-            editor = try await MontageEditor(asset: AVURLAsset(url: store.video(of: edit)))
+            let opened = try await asset.unlessCancelled { try await MontageEditor(asset: asset) }
+            // Whoever leaves stops it up to here. After that it is completed, because a page that comes back does not open the video twice.
+            try Task.checkCancellation()
+            editor = opened
             await assemble(edit.id, in: store)
         } catch {
             if !Task.isCancelled { problem = "這支影片讀不出來。" }
