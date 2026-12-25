@@ -49,6 +49,7 @@ final class ReviewModel: ObservableObject {
             // Whoever leaves stops it up to here. After that it is completed, because a page that comes back does not open the video twice.
             try Task.checkCancellation()
             editor = opened
+            problem = nil
             await assemble(edit.id, in: store)
         } catch {
             if !Task.isCancelled { problem = "這支影片讀不出來。" }

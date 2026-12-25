@@ -191,6 +191,21 @@ final class AutoCutTests: XCTestCase {
         }
     }
 
+    /// The page that comes back tries again.
+    func testAVideoThatOpensAfterAllIsNoProblemAnyMore() async throws {
+        let edit = try await finishedEdit()
+        let video = store.video(of: edit), elsewhere = directory.appendingPathComponent("elsewhere.mp4")
+        try FileManager.default.moveItem(at: video, to: elsewhere)
+        let model = ReviewModel()
+        await model.open(edit, in: store)
+        XCTAssertEqual(model.problem, "這支影片讀不出來。")
+
+        try FileManager.default.moveItem(at: elsewhere, to: video)
+        await model.open(edit, in: store)
+        XCTAssertEqual(model.montages[.all]?.parts.map(\.rally), [1, 2, 3])
+        XCTAssertNil(model.problem)
+    }
+
     /// Rallies can be taken out faster than the player finds its place, and all of them can go.
     func testThePlayerEndsUpWhereItWasSentAlsoWhenTheVideoChangesInBetween() async throws {
         let editor = try await MontageEditor(asset: AVURLAsset(url: try RallyFixture.copy(to: directory)))
@@ -228,6 +243,23 @@ final class AutoCutTests: XCTestCase {
         }
     }
 
+    private func fullScreen() -> UIViewController? {
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController?.presentedViewController
+    }
+
+    /// Before the video is open, and when every rally was removed, it would only be black.
+    func testFullScreenOpensOnlyWhenThereIsSomethingToSee() async throws {
+        defer { fullScreen()?.dismiss(animated: false) }
+        let screen = MontagePlayer()
+        screen.watchFullScreen()
+        XCTAssertNil(fullScreen(), "The video is not open yet")
+
+        let editor = try await MontageEditor(asset: AVURLAsset(url: try RallyFixture.copy(to: directory)))
+        screen.show(try await editor.montage(of: []), from: 0)
+        screen.watchFullScreen()
+        XCTAssertNil(fullScreen(), "Every rally was removed")
+    }
+
     /// The full screen covers the page, which looks to SwiftUI as if the page had been left.
     func testPlayingGoesOnInFullScreenAndStopsWhenThePageIsLeft() async throws {
         let editor = try await MontageEditor(asset: AVURLAsset(url: try RallyFixture.copy(to: directory)))
@@ -237,10 +269,7 @@ final class AutoCutTests: XCTestCase {
         try await wait(for: "the player", seconds: 5) { screen.player.timeControlStatus == .playing }
 
         screen.watchFullScreen()
-        func fullScreen() -> UIViewController? {
-            UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController?.presentedViewController
-        }
-        try await wait(for: "the full screen", seconds: 5) { fullScreen()?.isBeingPresented == false }
+        try await wait(for: "the full screen", seconds: 5) { self.fullScreen()?.isBeingPresented == false }
         screen.pageDisappeared()
         XCTAssertNotEqual(screen.player.timeControlStatus, .paused)
 

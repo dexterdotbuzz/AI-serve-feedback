@@ -16,6 +16,8 @@ final class MontagePlayer: ObservableObject {
     @Published private(set) var montage: Montage?
     @Published private(set) var currentPart: Montage.Part?
     @Published private(set) var isPlaying = false
+    /// Before the video is open, and when every rally was removed.
+    var isEmpty: Bool { montage?.parts.isEmpty ?? true }
 
     private var ticks: Any?
     private var status: NSKeyValueObservation?
@@ -88,6 +90,7 @@ final class MontagePlayer: ObservableObject {
 
     /// Hands the picture to the system player, with its own controls.
     func watchFullScreen() {
+        guard !isEmpty else { return }
         let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
         var top = window?.rootViewController
         while let next = top?.presentedViewController { top = next }

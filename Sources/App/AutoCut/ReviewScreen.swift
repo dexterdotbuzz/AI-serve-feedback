@@ -113,7 +113,7 @@ private struct Stage: View {
                 .frame(height: min(room.height, room.width / CGFloat(screen.montage?.shape ?? 1)))
                 .background(.black)
                 .overlay {
-                    if !screen.isPlaying, screen.montage != nil {
+                    if !screen.isPlaying, !screen.isEmpty {
                         Image(systemName: "play.fill").font(.title).foregroundStyle(.white)
                             .frame(width: 64, height: 64)
                             .background(.black.opacity(0.5), in: Circle())
@@ -125,12 +125,14 @@ private struct Stage: View {
         .accessibilityLabel(screen.isPlaying ? "暫停" : "播放")
         .accessibilityIdentifier("playCut")
         .overlay(alignment: .topTrailing) {
-            Button(action: screen.watchFullScreen) {
-                Image(systemName: "arrow.up.left.and.arrow.down.right").font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
+            if !screen.isEmpty {
+                Button(action: screen.watchFullScreen) {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right").font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("全螢幕播放")
             }
-            .accessibilityLabel("全螢幕播放")
         }
     }
 

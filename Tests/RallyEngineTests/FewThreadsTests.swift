@@ -47,6 +47,19 @@ final class FewThreadsTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [])
     }
 
+    func testAServeAnalysisStopsWhenItIsCancelled() async throws {
+        let url = movie.url, folder = folder!
+        nonisolated(unsafe) var reports = 0
+        let result = await Task.detached {
+            try await VideoAnalyzer.analyze(url: url, folder: folder, hand: .right, angle: .side) { _ in
+                reports += 1
+                withUnsafeCurrentTask { $0?.cancel() }
+            }
+        }.result
+        XCTAssertThrowsError(try result.get()) { XCTAssertTrue($0 is CancellationError, "\($0)") }
+        XCTAssertEqual(reports, 1, "It went on after it was cancelled")
+    }
+
     private func writeEvidence() async throws {
         let asset = AVURLAsset(url: movie.url)
         let track = try await asset.loadTracks(withMediaType: .video)[0]
