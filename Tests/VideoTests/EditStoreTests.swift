@@ -43,6 +43,15 @@ final class EditStoreTests: XCTestCase {
         XCTAssertNil(store.edit(of: nil), "Without an identifier nothing can be recognised")
     }
 
+    /// Early in the morning in Taiwan it is still the day before in London.
+    func testFilesAreNamedAfterTheDayWhereTheUserIs() throws {
+        let early = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-24T22:30:00Z"))
+        let edit = Edit(id: UUID(), assetID: nil, addedAt: early.addingTimeInterval(90_000), recordedAt: early, duration: 60, videoName: "video.mov")
+        XCTAssertEqual(edit.day(in: try XCTUnwrap(TimeZone(identifier: "Asia/Taipei"))), "2026-12-25")
+        XCTAssertEqual(edit.day(in: try XCTUnwrap(TimeZone(identifier: "Europe/London"))), "2026-12-24")
+        XCTAssertEqual(edit.day(), edit.day(in: .current))
+    }
+
     func testAFileWithoutPicturesIsRefusedAndLeavesNothingBehind() async throws {
         let root = directory.appendingPathComponent("edits")
         let store = EditStore(root: root)

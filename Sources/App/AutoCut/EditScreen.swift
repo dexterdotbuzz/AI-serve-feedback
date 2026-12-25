@@ -10,7 +10,7 @@ struct EditScreen: View {
         Group {
             if let edit = store.edit(id) {
                 if job.isRunning {
-                    CuttingView(edit: edit, job: job)
+                    CuttingView(edit: edit, job: job).navigationBarBackButtonHidden()
                 } else if edit.report != nil {
                     ReviewScreen(edit: edit, store: store) { job.start(edit, in: store) }
                 } else {
@@ -22,7 +22,6 @@ struct EditScreen: View {
         .background(CourtStyle.background)
         .navigationTitle(store.edit(id)?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(job.isRunning)
         .alert("沒有剪完", isPresented: Binding(get: { job.problem != nil }, set: { if !$0 { job.problem = nil } })) {
             Button("知道了", role: .cancel) {}
         } message: { Text(job.problem ?? "") }
@@ -121,7 +120,7 @@ private struct ActivityCourt: View {
             context.fill(Path(roundedRect: court, cornerRadius: 10), with: .color(Court.surround))
             var done = context
             done.clip(to: Path(roundedRect: court, cornerRadius: 10))
-            done.fill(Path(CGRect(x: 0, y: 0, width: size.width * watched, height: size.height)), with: .color(Court.ground))
+            done.fill(Path(CGRect(x: 0, y: 0, width: size.width * CGFloat(watched), height: size.height)), with: .color(Court.ground))
             Court.drawLines(in: court, hits: [], context: context)
 
             let slots = 64
@@ -129,8 +128,8 @@ private struct ActivityCourt: View {
             for sound in sounds { counts[min(slots - 1, max(0, Int(sound / max(duration, 1) * Double(slots))))] += 1 }
             guard let most = counts.max(), most > 0 else { return }
             for (slot, count) in counts.enumerated() where count > 0 {
-                let height = (size.height - 16) * max(0.12, (Double(count) / Double(most)).squareRoot())
-                let x = (Double(slot) + 0.5) / Double(slots) * size.width
+                let height = (size.height - 16) * CGFloat(max(0.12, (Double(count) / Double(most)).squareRoot()))
+                let x = size.width * CGFloat((Double(slot) + 0.5) / Double(slots))
                 context.fill(Path(roundedRect: CGRect(x: x - 1.25, y: (size.height - height) / 2, width: 2.5, height: height), cornerRadius: 1), with: .color(.white))
             }
         }

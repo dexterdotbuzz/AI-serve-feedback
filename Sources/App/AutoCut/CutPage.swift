@@ -35,7 +35,6 @@ struct CutPage: View {
             picked = nil
             videoImport.start(item, into: store, open: open)
         }
-        .removalDialog($removal, store: store)
     }
 
     private var pickButton: some View {
@@ -44,6 +43,13 @@ struct CutPage: View {
         }
         .buttonStyle(.borderedProminent).foregroundStyle(CourtStyle.background).font(.headline)
         .accessibilityIdentifier("pickVideo")
+        .confirmationDialog(
+            "這支影片選過了", isPresented: Binding(get: { videoImport.repeated != nil }, set: { if !$0 { videoImport.repeated = nil } }),
+            titleVisibility: .visible, presenting: videoImport.repeated
+        ) { repeated in
+            Button("打開上次那筆") { open(repeated.edit.id) }
+            Button("重新讀取影片") { videoImport.start(repeated.item, into: store, evenIfKnown: true, open: open) }
+        } message: { _ in Text("如果你在「照片」裡修剪過它，請重新讀取。") }
     }
 
     private func importing(_ fraction: Double) -> some View {
@@ -66,6 +72,7 @@ struct CutPage: View {
                     Button { open(edit.id) } label: { EditRow(edit: edit, video: store.video(of: edit)) }.buttonStyle(.plain)
                     Button(role: .destructive) { removal = edit } label: { Image(systemName: "trash").frame(width: 44, height: 44) }
                         .accessibilityLabel("刪除這筆剪輯")
+                        .removalDialog(Binding(get: { removal?.id == edit.id ? removal : nil }, set: { removal = $0 }), store: store)
                 }.courtCard()
             }
         }
@@ -81,10 +88,10 @@ private struct CutIllustration: View {
             let bar = size.height * 0.36
             let below = size.height - bar
             context.fill(Path(roundedRect: CGRect(x: 0, y: 0, width: size.width, height: bar), cornerRadius: 6), with: .color(Court.surround))
-            var x = 0.0
+            var x: CGFloat = 0
             for play in Self.plays {
-                let width = size.width * (play.end - play.start)
-                let before = CGRect(x: size.width * play.start, y: 0, width: width, height: bar)
+                let width = size.width * CGFloat(play.end - play.start)
+                let before = CGRect(x: size.width * CGFloat(play.start), y: 0, width: width, height: bar)
                 let after = CGRect(x: x, y: below, width: width, height: bar)
                 var threads = Path()
                 for (top, bottom) in [(before.minX, after.minX), (before.maxX, after.maxX)] {

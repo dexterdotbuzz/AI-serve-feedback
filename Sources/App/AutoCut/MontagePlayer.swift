@@ -57,7 +57,9 @@ final class MontagePlayer: ObservableObject {
     }
 
     /// Dragging asks for many positions in a row. Only the newest matters, so wait for the player before asking again.
-    func seek(to time: Double) {
+    func seek(to wanted: Double) {
+        // Sent to the very end, AVPlayer may never answer. This is still on the last picture.
+        let time = max(0, min(wanted, (montage?.duration ?? 0) - 0.05))
         move(to: time)
         let isBusy = seekTarget != nil
         seekTarget = time

@@ -22,6 +22,8 @@ struct Edit: Codable, Identifiable, Equatable {
     var kept: [Rally] { report?.rallies.filter { !removed.contains($0.id) } ?? [] }
     var isSaved: Bool { savedRallies != nil && savedRallies == kept.map(\.id) }
     var title: String { (recordedAt ?? addedAt).spoken }
+    /// For file names, so that they sort by date.
+    func day(in timeZone: TimeZone = .current) -> String { (recordedAt ?? addedAt).formatted(Date.ISO8601FormatStyle(timeZone: timeZone).year().month().day()) }
 }
 
 /// Keeps every edit with its video in a folder of its own, out of the cloud backup, until the user deletes it.

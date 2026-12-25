@@ -67,6 +67,7 @@ final class ServeScopeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["playCut"].isHittable)
     }
     func testCutReviewSaveAndDeleteAVideo() throws {
+        XCUIApplication().resetAuthorizationStatus(for: .photos)
         let app = try cutTheFixture()
         XCTAssertTrue(app.buttons["rally-1"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["rally-1"].label.contains("4 拍"))
@@ -80,6 +81,12 @@ final class ServeScopeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["rally-1"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["rally-2"].exists, "A removed rally is in neither version")
         app.segmentedControls["cutVersion"].buttons.element(boundBy: 0).tap()
+        app.buttons["editMenu"].tap()
+        app.buttons["重新剪輯"].tap()
+        XCTAssertTrue(app.staticTexts["移除的 1 個回合會放回來。"].waitForExistence(timeout: 3), "Starting over loses the choices made so far")
+        attach("cut-again-question", app)
+        dismissDialog(in: app)
+        XCTAssertTrue(app.buttons["rally-2"].label.contains("已移除"))
         app.buttons["toggleRally-2"].tap()
         XCTAssertTrue(app.buttons["toggleRally-2"].label == "移除")
         app.buttons["playCut"].tap()
@@ -95,10 +102,14 @@ final class ServeScopeUITests: XCTestCase {
         attach("cut-review-landscape-synthetic", XCUIScreen.main)
         XCUIDevice.shared.orientation = .portrait
 
+        let bar = app.navigationBars.firstMatch.buttons
+        XCTAssertEqual(bar.count, 2)
         app.buttons["saveCut"].tap()
-        // The system asks once whether the app may add to the photo library. The second button allows it in every language.
+        // The system asks whether the app may add to the photo library. The second button allows it in every language.
         let question = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if question.waitForExistence(timeout: 10) { question.buttons.element(boundBy: 1).tap() }
+        XCTAssertTrue(question.waitForExistence(timeout: 20))
+        XCTAssertEqual(bar.count, 1, "Nobody can go back and delete the video while it is being saved")
+        question.buttons.element(boundBy: 1).tap()
         XCTAssertTrue(app.staticTexts["cutSaved"].waitForExistence(timeout: 20))
         attach("cut-saved-synthetic", app)
 
@@ -107,6 +118,11 @@ final class ServeScopeUITests: XCTestCase {
         app.buttons["刪除剪輯和 App 裡的影片"].tap()
         XCTAssertTrue(app.buttons["pickVideo"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["剪過的影片"].exists)
+    }
+    /// Newer systems show the choices in a bubble without a cancel button.
+    private func dismissDialog(in app: XCUIApplication) {
+        let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "取消"])).firstMatch
+        if cancel.exists { cancel.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap() }
     }
     func testHomeAndHandAndCameraAngleSettings() {
         let app = app()

@@ -8,20 +8,26 @@ struct ReviewScreen: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model = ReviewModel()
     @State private var removal: Edit?
+    @State private var isAskingToCutAgain = false
 
     var body: some View {
         content
+            // Whoever leaves could delete the video while it is being read.
+            .navigationBarBackButtonHidden(model.isSaving)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Menu {
-                        Button(action: cutAgain) { Label("重新剪輯", systemImage: "arrow.clockwise") }
+                        Button { if edit.removed.isEmpty { cutAgain() } else { isAskingToCutAgain = true } } label: { Label("重新剪輯", systemImage: "arrow.clockwise") }
                         Button(role: .destructive) { removal = edit } label: { Label("刪除這筆剪輯", systemImage: "trash") }
                     } label: { Label("更多", systemImage: "ellipsis.circle") }
                     .disabled(model.isSaving)
                     .accessibilityIdentifier("editMenu")
+                    .removalDialog($removal, store: store) { dismiss() }
+                    .confirmationDialog("要從頭再剪一次嗎？", isPresented: $isAskingToCutAgain, titleVisibility: .visible) {
+                        Button("從頭再剪", role: .destructive, action: cutAgain)
+                    } message: { Text("移除的 \(edit.removed.count) 個回合會放回來。") }
                 }
             }
-            .removalDialog($removal, store: store) { dismiss() }
             .task { await model.open(edit, in: store) }
             .onDisappear { model.screen.pageDisappeared() }
     }
@@ -104,7 +110,7 @@ private struct Stage: View {
         Button(action: screen.toggle) {
             PlayerSurface(player: screen.player)
                 .frame(maxWidth: .infinity)
-                .frame(height: min(room.height, room.width / (screen.montage?.shape ?? 1)))
+                .frame(height: min(room.height, room.width / CGFloat(screen.montage?.shape ?? 1)))
                 .background(.black)
                 .overlay {
                     if !screen.isPlaying, screen.montage != nil {
@@ -257,13 +263,16 @@ private struct SaveBar: View {
     var body: some View {
         VStack(spacing: 8) {
             if let fraction = model.saving {
-                ProgressView(value: fraction) { Text("正在存檔 \(fraction.formatted(.percent.precision(.fractionLength(0))))").font(.headline).monospacedDigit() }
-                    .frame(minHeight: 50)
+                HStack(spacing: 16) {
+                    ProgressView(value: fraction) { Text("正在存檔 \(fraction.formatted(.percent.precision(.fractionLength(0))))").font(.headline).monospacedDigit() }
+                    Button("取消", action: model.cancelSaving).font(.body).buttonStyle(.bordered)
+                }
+                .frame(minHeight: 50)
             } else if edit.isSaved {
                 Label("已存到相簿", systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(CourtStyle.accent).frame(minHeight: 50)
                     .accessibilityIdentifier("cutSaved")
             } else {
-                Button { Task { await model.save(edit, in: store) } } label: {
+                Button { model.startSaving(edit, in: store) } label: {
                     Label("存到相簿", systemImage: "square.and.arrow.down").frame(maxWidth: .infinity).padding(.vertical, 8)
                 }
                 .buttonStyle(.borderedProminent).foregroundStyle(CourtStyle.background).font(.headline)

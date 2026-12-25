@@ -1,4 +1,6 @@
 import AVFoundation
+import PhotosUI
+import SwiftUI
 import XCTest
 @testable import ServeScope
 
@@ -80,6 +82,49 @@ final class AutoCutTests: XCTestCase {
         XCTAssertNil(store.edit(edit.id)?.report)
     }
 
+    // MARK: Picking
+
+    /// The photo picker may stay silent after it was told to stop.
+    func testACancelledImportReturnsAtOnceAndALateVideoIsDropped() async throws {
+        var answer: ((Result<URL, Error>) -> Void)?
+        let loading = Progress(totalUnitCount: 1)
+        let reading = Task {
+            try await PhotoLibrary.read(progress: { _ in }) {
+                answer = $0
+                return loading
+            }
+        }
+        try await wait(for: "the request", seconds: 5) { answer != nil }
+        reading.cancel()
+        do {
+            _ = try await reading.value
+            XCTFail("Nothing was read")
+        } catch { XCTAssertTrue(error is CancellationError) }
+        XCTAssertTrue(loading.isCancelled)
+
+        let late = TemporaryVideos.file()
+        try Data("late".utf8).write(to: late)
+        answer?(.success(late))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: late.path))
+    }
+
+    /// It may have been trimmed in Photos since, so the old result is not simply opened.
+    func testPickingAVideoAgainAsksWhatToDo() async throws {
+        let edit = try await store.add(try RallyFixture.copy(to: directory), assetID: "library-1")
+        let videoImport = VideoImport()
+        let item = PhotosPickerItem(itemIdentifier: "library-1")
+        var opened: [UUID] = []
+        videoImport.start(item, into: store) { opened.append($0) }
+        XCTAssertEqual(videoImport.repeated?.edit.id, edit.id)
+        XCTAssertNil(videoImport.fraction)
+        XCTAssertEqual(opened, [])
+
+        videoImport.start(item, into: store, evenIfKnown: true) { opened.append($0) }
+        XCTAssertEqual(videoImport.fraction, 0, "Now it is read again")
+        videoImport.cancel()
+        try await wait(for: "the cancellation", seconds: 5) { videoImport.fraction == nil }
+    }
+
     // MARK: Reviewing
 
     func testARemovedRallyLeavesBothVersionsAndCanBePutBack() async throws {
@@ -121,6 +166,22 @@ final class AutoCutTests: XCTestCase {
         try await wait(for: "the second rally after an empty video", seconds: 5) { abs(screen.player.currentTime().seconds - second) < 0.05 }
         XCTAssertEqual(screen.currentPart?.rally, 2)
         XCTAssertEqual(screen.clock.time, second, accuracy: 0.1)
+    }
+
+    /// A player may never answer when it is sent to the very last moment, and then it would not go anywhere else either.
+    func testThePlayerComesBackFromTheVeryEnd() async throws {
+        let editor = try await MontageEditor(asset: AVURLAsset(url: try RallyFixture.copy(to: directory)))
+        let all = try await editor.montage(of: RallyFixture.report.rallies.map(\.clip))
+        let screen = MontagePlayer()
+        screen.show(all, from: 0)
+        try await wait(for: "the video", seconds: 5) { screen.player.currentItem?.status == .readyToPlay }
+        for end in [all.duration, all.duration + 5] {
+            screen.seek(to: end)
+            try await wait(for: "the end", seconds: 5) { screen.player.currentTime().seconds > all.duration - 0.2 }
+            XCTAssertEqual(screen.currentPart?.rally, 3)
+            screen.seek(to: 3)
+            try await wait(for: "the third second", seconds: 5) { abs(screen.player.currentTime().seconds - 3) < 0.05 }
+        }
     }
 
     /// The full screen covers the page, which looks to SwiftUI as if the page had been left.
@@ -178,6 +239,44 @@ final class AutoCutTests: XCTestCase {
 
         await model.toggle(1, of: try XCTUnwrap(store.edit(edit.id)), in: store)
         XCTAssertEqual(store.edit(edit.id)?.isSaved, false, "After another change the saved videos are out of date")
+    }
+
+    /// The button can be tapped before the removal has reached the videos.
+    func testSavingRightAfterRemovingARallyLeavesItOut() async throws {
+        let edit = try await finishedEdit()
+        var lengths: [Double] = []
+        let model = ReviewModel { videos in
+            for video in videos { lengths.append(try await AVURLAsset(url: video.file).load(.duration).seconds) }
+        }
+        await model.open(edit, in: store)
+        let removal = Task { await model.toggle(2, of: edit, in: store) }
+        while store.edit(edit.id)?.removed.isEmpty == true { await Task.yield() }
+        await model.save(try XCTUnwrap(store.edit(edit.id)), in: store)
+        await removal.value
+
+        XCTAssertEqual(lengths.count, 2)
+        for length in lengths { XCTAssertEqual(length, 17, accuracy: 1.5, "The rallies of 10.5 and 6.5 seconds are left") }
+        XCTAssertEqual(store.edit(edit.id)?.isSaved, true)
+        XCTAssertEqual(model.montages[.all]?.parts.map(\.rally), [1, 3])
+    }
+
+    func testSavingCanBeStoppedAndStartedAgain() async throws {
+        let edit = try await finishedEdit()
+        var deliveries = 0
+        let model = ReviewModel { _ in deliveries += 1 }
+        await model.open(edit, in: store)
+        model.startSaving(edit, in: store)
+        try await wait(for: "the start", seconds: 5) { model.isSaving }
+        model.cancelSaving()
+        try await wait(for: "the stop", seconds: 5) { !model.isSaving }
+        XCTAssertEqual(deliveries, 0)
+        XCTAssertNil(model.saveProblem, "Stopping on purpose is not a problem")
+        XCTAssertEqual(store.edit(edit.id)?.isSaved, false)
+        XCTAssertEqual(try temporaryVideos(), [])
+
+        model.startSaving(edit, in: store)
+        try await wait(for: "the second attempt") { store.edit(edit.id)?.isSaved == true }
+        XCTAssertEqual(deliveries, 1)
     }
 
     func testARefusedPermissionIsExplainedAndSavingCanBeRepeated() async throws {

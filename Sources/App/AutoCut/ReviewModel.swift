@@ -20,6 +20,7 @@ final class ReviewModel: ObservableObject {
     private let deliver: ([(file: URL, name: String)]) async throws -> Void
     private var editor: MontageEditor?
     private var revision = 0
+    private var saveTask: Task<Void, Never>?
 
     enum SaveProblem: Equatable {
         case noAccess
@@ -73,6 +74,7 @@ final class ReviewModel: ObservableObject {
 
     /// Takes a rally out, or puts it back, and goes on with the next one.
     func toggle(_ rally: Int, of edit: Edit, in store: EditStore) async {
+        guard !isSaving else { return }
         saveProblem = nil
         store.update(edit.id) { if $0.removed.remove(rally) == nil { $0.removed.insert(rally) } }
         if let changed = store.edit(edit.id) { await assemble(changed) }
@@ -100,8 +102,11 @@ final class ReviewModel: ObservableObject {
 
     // MARK: Saving
 
+    func startSaving(_ edit: Edit, in store: EditStore) { saveTask = Task { await save(edit, in: store) } }
+    func cancelSaving() { saveTask?.cancel() }
+
     func save(_ edit: Edit, in store: EditStore) async {
-        guard let editor, let all = montages[.all], saving == nil else { return }
+        guard let editor, !isSaving else { return }
         screen.player.pause()
         saving = 0
         saveProblem = nil
@@ -115,12 +120,15 @@ final class ReviewModel: ObservableObject {
             saving = nil
         }
         do {
+            // A rally may have been taken out just now, so that the videos do not know yet.
+            let kept = edit.kept.map(\.id)
+            if montages[.all]?.parts.map(\.rally) != kept { await assemble(edit) }
+            guard montages[.all]?.parts.map(\.rally) == kept else { return }
             let montages = Version.allCases.compactMap { version in self.montages[version].map { (name: version.name, montage: $0) } }
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             if let missing = try missingSpace(for: montages.reduce(0) { $0 + $1.montage.estimatedBytes }, in: folder) { return saveProblem = .noSpace(missing: missing) }
 
             let total = montages.reduce(0) { $0 + $1.montage.duration }
-            let day = (edit.recordedAt ?? edit.addedAt).formatted(.iso8601.year().month().day())
             var finished = 0.0
             var files: [(file: URL, name: String)] = []
             for (name, montage) in montages {
@@ -130,15 +138,16 @@ final class ReviewModel: ObservableObject {
                     Task { @MainActor in if self.saving != nil { self.saving = min(1, (before + fraction * montage.duration) / total) } }
                 }
                 finished += montage.duration
-                files.append((file, "\(day) \(name).mov"))
+                files.append((file, "\(edit.day()) \(name).mov"))
             }
+            try Task.checkCancellation()
             try await deliver(files)
-            store.update(edit.id) { $0.savedRallies = all.parts.map(\.rally) }
+            store.update(edit.id) { $0.savedRallies = kept }
             UINotificationFeedbackGenerator().notificationOccurred(.success)
         } catch is PhotoLibrary.NotAllowed {
             saveProblem = .noAccess
         } catch {
-            saveProblem = .other(error.localizedDescription)
+            if !Task.isCancelled { saveProblem = .other(error.localizedDescription) }
         }
     }
 

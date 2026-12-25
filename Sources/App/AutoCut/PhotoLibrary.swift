@@ -9,12 +9,20 @@ enum PhotoLibrary {
 
     /// Reads a picked video, from iCloud if need be, into a temporary file.
     static func read(_ item: PhotosPickerItem, progress: @escaping @Sendable (Double) -> Void) async throws -> URL {
+        try await read(progress: progress) { finish in
+            item.loadTransferable(type: PickedVideo.self) { result in
+                finish(result.flatMap { video in video.map { .success($0.file) } ?? .failure(MatchError.unreadable) })
+            }
+        }
+    }
+
+    /// - Parameter load: Starts loading and hands over the file later. It may stay silent once it is cancelled, so nobody waits for it then.
+    static func read(progress: @escaping @Sendable (Double) -> Void, load: (@escaping (Result<URL, Error>) -> Void) -> Progress) async throws -> URL {
         let request = Request()
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
-                request.follow(item.loadTransferable(type: PickedVideo.self) { result in
-                    continuation.resume(with: result.flatMap { video in video.map { .success($0.file) } ?? .failure(MatchError.unreadable) })
-                }, progress)
+                request.begin(continuation)
+                request.follow(load(request.finish), progress)
             }
         } onCancel: {
             request.cancel()
@@ -49,23 +57,45 @@ enum PhotoLibrary {
 
     private final class Request: @unchecked Sendable {
         private let lock = NSLock()
+        private var waiting: CheckedContinuation<URL, Error>?
         private var progress: Progress?
         private var watching: NSKeyValueObservation?
         private var isCancelled = false
 
+        func begin(_ continuation: CheckedContinuation<URL, Error>) {
+            let isLate = lock.withLock {
+                waiting = continuation
+                return isCancelled
+            }
+            if isLate { finish(.failure(CancellationError())) }
+        }
+
         func follow(_ progress: Progress, _ report: @escaping @Sendable (Double) -> Void) {
-            lock.lock()
-            defer { lock.unlock() }
-            self.progress = progress
-            watching = progress.observe(\.fractionCompleted) { progress, _ in report(progress.fractionCompleted) }
-            if isCancelled { progress.cancel() }
+            let isLate = lock.withLock {
+                self.progress = progress
+                watching = progress.observe(\.fractionCompleted) { progress, _ in report(progress.fractionCompleted) }
+                return isCancelled
+            }
+            if isLate { progress.cancel() }
+        }
+
+        func finish(_ result: Result<URL, Error>) {
+            let waiting = lock.withLock {
+                defer { self.waiting = nil }
+                return self.waiting
+            }
+            if let waiting { return waiting.resume(with: result) }
+            // The user has stopped waiting, so a video that still arrives must not stay behind.
+            if case .success(let file) = result { try? FileManager.default.removeItem(at: file) }
         }
 
         func cancel() {
-            lock.lock()
-            defer { lock.unlock() }
-            isCancelled = true
+            let progress = lock.withLock {
+                isCancelled = true
+                return self.progress
+            }
             progress?.cancel()
+            finish(.failure(CancellationError()))
         }
     }
 }
@@ -75,11 +105,13 @@ enum PhotoLibrary {
 final class VideoImport: ObservableObject {
     /// 0…1 while a video is being read.
     @Published private(set) var fraction: Double?
+    /// Set when a video that was edited before is picked again. It may have been trimmed in Photos since, so the user decides.
+    @Published var repeated: (item: PhotosPickerItem, edit: Edit)?
     private var task: Task<Void, Never>?
 
-    func start(_ item: PhotosPickerItem, into store: EditStore, open: @escaping (UUID) -> Void) {
-        if let known = store.edit(of: item.itemIdentifier) { return open(known.id) }
+    func start(_ item: PhotosPickerItem, into store: EditStore, evenIfKnown: Bool = false, open: @escaping (UUID) -> Void) {
         guard fraction == nil else { return }
+        if !evenIfKnown, let known = store.edit(of: item.itemIdentifier) { return repeated = (item, known) }
         fraction = 0
         task = Task {
             defer { fraction = nil }
