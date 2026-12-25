@@ -106,11 +106,12 @@ final class ServeScopeUITests: XCTestCase {
         let before = bar.count
         app.buttons["saveCut"].tap()
         // The system asks whether the app may add to the photo library. The second button allows it in every language.
+        // On a CI machine the app can stand still for 18 seconds before it comes to that, see AGENTS.md.
         let question = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        XCTAssertTrue(question.waitForExistence(timeout: 20))
+        XCTAssertTrue(question.waitForExistence(timeout: 60))
         XCTAssertEqual(bar.count, before - 1, "Nobody can go back and delete the video while it is being saved")
         question.buttons.element(boundBy: 1).tap()
-        XCTAssertTrue(app.staticTexts["cutSaved"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["cutSaved"].waitForExistence(timeout: 60))
         attach("cut-saved-synthetic", app)
 
         app.buttons["editMenu"].tap()
