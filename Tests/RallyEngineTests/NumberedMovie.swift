@@ -46,11 +46,18 @@ struct NumberedMovie {
             mBytesPerPacket: 4, mFramesPerPacket: 1, mBytesPerFrame: 4, mChannelsPerFrame: 1, mBitsPerChannel: 32, mReserved: 0
         ))
         // The writer holds back whichever kind is ahead, so both have to be fed at the same time.
-        nonisolated(unsafe) let (videoInput, audioInput, pictures) = (video, audio, pixels)
+        nonisolated(unsafe) let (videoInput, audioInput, pictures, movie) = (video, audio, pixels, writer)
+        /// A writer that gave up, for lack of an encoder for example, never asks for more.
+        @Sendable func wait(for isReady: () -> Bool) async throws {
+            while !isReady() {
+                if movie.status != .writing { throw movie.error ?? MatchError.unreadable }
+                try await Task.sleep(for: .milliseconds(1))
+            }
+        }
         try await withThrowingTaskGroup(of: Void.self) { group in
             group.addTask {
                 for number in 0..<seconds * Self.fps {
-                    while !videoInput.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(1)) }
+                    try await wait { videoInput.isReadyForMoreMediaData }
                     let picture = try Self.picture(number, from: pictures.pixelBufferPool!)
                     pictures.append(picture, withPresentationTime: CMTime(value: Int64(number * 20), timescale: 600))
                 }
@@ -58,7 +65,7 @@ struct NumberedMovie {
             }
             group.addTask {
                 for second in 0..<seconds {
-                    while !audioInput.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(1)) }
+                    try await wait { audioInput.isReadyForMoreMediaData }
                     let block = try CMBlockBuffer(length: 48_000 * 4, flags: .assureMemoryNow)
                     try noise[second * 48_000..<(second + 1) * 48_000].withUnsafeBytes { try block.replaceDataBytes(with: $0) }
                     audioInput.append(try CMSampleBuffer(
