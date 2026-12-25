@@ -177,8 +177,8 @@ struct MontageCopier: @unchecked Sendable {
         }
 
         func append(_ sample: CMSampleBuffer, to input: AVAssetWriterInput) async throws {
+            try Task.checkCancellation()
             while !input.isReadyForMoreMediaData {
-                try Task.checkCancellation()
                 guard writer.status == .writing else { throw writer.error ?? MatchError.unreadable }
                 try await Task.sleep(for: .milliseconds(3))
             }

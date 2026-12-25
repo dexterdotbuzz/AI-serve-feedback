@@ -101,13 +101,19 @@ struct MontageTests {
         #expect(!MontageEditor.isWorthCompressing(after: NSError(domain: AVFoundationErrorDomain, code: -11847)), "interrupted by the system")
     }
 
-    @Test func cancellingLeavesNoFileBehind() async throws {
-        let movie = try await NumberedMovie(seconds: 12, keyframeEvery: 32)
+    /// Without sound the writer has nothing to line the pictures up with and never makes them wait, so waiting must not be the only moment to notice.
+    @Test(arguments: [12, 0]) func cancellingLeavesNoFileBehind(soundSeconds: Int) async throws {
+        let movie = try await NumberedMovie(seconds: 12, soundSeconds: soundSeconds, keyframeEvery: 32)
         defer { try? FileManager.default.removeItem(at: movie.url) }
         let editor = try await MontageEditor(asset: AVURLAsset(url: movie.url))
         let montage = try await editor.montage(of: [Clip(rally: 1, start: 0, end: 12)])
         let file = FileManager.default.temporaryDirectory.appending(path: "cancelled-\(UUID().uuidString).mov")
-        let work = Task { try await editor.write(montage, to: file) }
+        defer { try? FileManager.default.removeItem(at: file) }
+        let work = Task {
+            // Only begin once it is cancelled, whatever the scheduler does.
+            while !Task.isCancelled { await Task.yield() }
+            try await editor.write(montage, to: file)
+        }
         work.cancel()
         await #expect(throws: CancellationError.self) { try await work.value }
         #expect(!FileManager.default.fileExists(atPath: file.path))
