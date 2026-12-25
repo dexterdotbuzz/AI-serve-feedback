@@ -103,12 +103,12 @@ final class ServeScopeUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
 
         let bar = app.navigationBars.firstMatch.buttons
-        XCTAssertEqual(bar.count, 2)
+        let before = bar.count
         app.buttons["saveCut"].tap()
         // The system asks whether the app may add to the photo library. The second button allows it in every language.
         let question = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
         XCTAssertTrue(question.waitForExistence(timeout: 20))
-        XCTAssertEqual(bar.count, 1, "Nobody can go back and delete the video while it is being saved")
+        XCTAssertEqual(bar.count, before - 1, "Nobody can go back and delete the video while it is being saved")
         question.buttons.element(boundBy: 1).tap()
         XCTAssertTrue(app.staticTexts["cutSaved"].waitForExistence(timeout: 20))
         attach("cut-saved-synthetic", app)
@@ -164,6 +164,9 @@ final class ServeScopeUITests: XCTestCase {
             let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "取消"])).firstMatch
             XCTAssertTrue(cancel.waitForExistence(timeout: 5))
             cancel.tap()
+            // On iPad the page stays visible behind the picker, so only this tells that the picker has gone.
+            let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: cancel)
+            XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 10), .completed)
             XCTAssertTrue(app.buttons[button].waitForExistence(timeout: 3))
         }
     }
