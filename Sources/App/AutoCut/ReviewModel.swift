@@ -45,7 +45,7 @@ final class ReviewModel: ObservableObject {
         guard editor == nil else { return }
         do {
             editor = try await MontageEditor(asset: AVURLAsset(url: store.video(of: edit)))
-            await assemble(edit)
+            await assemble(edit.id, in: store)
         } catch {
             if !Task.isCancelled { problem = "這支影片讀不出來。" }
         }
@@ -77,11 +77,12 @@ final class ReviewModel: ObservableObject {
         guard !isSaving else { return }
         saveProblem = nil
         store.update(edit.id) { if $0.removed.remove(rally) == nil { $0.removed.insert(rally) } }
-        if let changed = store.edit(edit.id) { await assemble(changed) }
+        await assemble(edit.id, in: store)
     }
 
-    private func assemble(_ edit: Edit) async {
-        guard let editor else { return }
+    /// Always from what is stored: a rally can be taken out while the video is still being opened.
+    private func assemble(_ id: UUID, in store: EditStore) async {
+        guard let editor, let edit = store.edit(id) else { return }
         revision += 1
         let asked = revision
         do {
@@ -130,7 +131,7 @@ final class ReviewModel: ObservableObject {
         do {
             // A rally may have been taken out just now, so that the videos do not know yet.
             let kept = edit.kept.map(\.id)
-            if montages[.all]?.parts.map(\.rally) != kept { await assemble(edit) }
+            if montages[.all]?.parts.map(\.rally) != kept { await assemble(edit.id, in: store) }
             guard montages[.all]?.parts.map(\.rally) == kept else { return }
             let montages = Version.allCases.compactMap { version in self.montages[version].map { (name: version.name, montage: $0) } }
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

@@ -153,6 +153,19 @@ final class AutoCutTests: XCTestCase {
         XCTAssertEqual(model.montages[.all]?.parts.map(\.rally), [1, 2, 3])
     }
 
+    /// The list is there before the video is open.
+    func testARallyRemovedWhileTheVideoIsBeingOpenedIsNotInThePreview() async throws {
+        let edit = try await finishedEdit()
+        let model = ReviewModel()
+        let opening = Task { await model.open(edit, in: store) }
+        await Task.yield()
+        await model.toggle(2, of: edit, in: store)
+        XCTAssertTrue(model.montages.isEmpty, "The video must still be on its way")
+        await opening.value
+        XCTAssertEqual(model.montages[.all]?.parts.map(\.rally), [1, 3])
+        XCTAssertEqual(model.montages[.highlight]?.parts.map(\.rally), [1, 3])
+    }
+
     /// Rallies can be taken out faster than the player finds its place, and all of them can go.
     func testThePlayerEndsUpWhereItWasSentAlsoWhenTheVideoChangesInBetween() async throws {
         let editor = try await MontageEditor(asset: AVURLAsset(url: try RallyFixture.copy(to: directory)))
