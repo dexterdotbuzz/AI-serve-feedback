@@ -43,7 +43,9 @@ import Testing
         let from = AudioReader.position(a + 0.5), source = AudioReader.position(b + 0.5)
         return (-300...300).max { likeness($0) < likeness($1) }
         func likeness(_ shift: Int) -> Float {
-            stride(from: 0, to: 24_000, by: 1).reduce(Float(0)) { $0 + sound[from + $1 + shift] * original[source + $1] }
+            var sum: Float = 0
+            for i in 0..<24_000 { sum += sound[from + shift + i] * original[source + i] }
+            return sum
         }
     }
 
