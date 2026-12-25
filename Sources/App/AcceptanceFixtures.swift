@@ -3,6 +3,25 @@ import SwiftUI
 
 /// Synthetic UI fixtures are opt-in in Debug and never included in an App Store build.
 enum AcceptanceFixtures {
+    /// Starts empty for UI tests. `--cut-fixture` adds the drawn clip that the test hands over, so the real detector has something to work on.
+    @MainActor static func makeEditStore() -> EditStore {
+        let args = ProcessInfo.processInfo.arguments
+        guard args.contains("--uitesting") else { return EditStore() }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("ServeScope-UITests-AutoCut")
+        try? FileManager.default.removeItem(at: root)
+        let store = EditStore(root: root)
+        if args.contains("--cut-fixture"), let data = ProcessInfo.processInfo.environment["SERVESCOPE_UI_CLIP"].flatMap({ Data(base64Encoded: $0) }) {
+            let clip = TemporaryVideos.file(type: "mp4")
+            Task {
+                do {
+                    try data.write(to: clip)
+                    _ = try await store.add(clip, assetID: nil)
+                } catch { store.error = error.localizedDescription }
+            }
+        }
+        return store
+    }
+
     @MainActor static func makeStore() -> CoachStore {
         let args = ProcessInfo.processInfo.arguments
         guard args.contains("--uitesting") else { return CoachStore() }
