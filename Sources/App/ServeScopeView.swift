@@ -10,8 +10,14 @@ enum CourtStyle {
 }
 
 struct ServeScopeView: View {
+    private enum Page { case cut, serve }
+
     @StateObject var store: CoachStore
+    @StateObject private var edits: EditStore
+    @StateObject private var videoImport = VideoImport()
     @Environment(\.scenePhase) private var scenePhase
+    @State private var page = Page.cut
+    @State private var openEdits: [UUID] = []
     @State private var photos = false
     @State private var files = false
     @State private var camera = false
@@ -22,13 +28,15 @@ struct ServeScopeView: View {
     init() {
         #if DEBUG
         _store = StateObject(wrappedValue: AcceptanceFixtures.makeStore())
+        _edits = StateObject(wrappedValue: AcceptanceFixtures.makeEditStore())
         #else
         _store = StateObject(wrappedValue: CoachStore())
+        _edits = StateObject(wrappedValue: EditStore())
         #endif
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $openEdits) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     header
@@ -37,9 +45,10 @@ struct ServeScopeView: View {
                         Text("驗收測試資料・非真實分析結果").font(.caption).foregroundStyle(.orange).accessibilityIdentifier("fixtureNotice")
                     }
                     #endif
-                    if history { historyContent }
-                    else if store.isAnalyzing { analysisProgress }
-                    else { startContent }
+                    switch page {
+                    case .cut: CutPage(store: edits, videoImport: videoImport, open: openEdit)
+                    case .serve: serveContent
+                    }
                 }
                 .frame(maxWidth: 720)
                 .padding(24)
@@ -47,7 +56,10 @@ struct ServeScopeView: View {
             }
             .background(CourtStyle.background)
             .navigationBarHidden(true)
+            .navigationDestination(for: UUID.self) { EditScreen(id: $0, store: edits) }
             .onChange(of: scenePhase) { if $0 == .background { store.cancel() } }
+            // Keeps what scrolls by from running into the clock.
+            .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 0).background(CourtStyle.background) }
             .safeAreaInset(edge: .bottom) { navigation }
             .sheet(isPresented: $photos) {
                 VideoLibraryPicker(onCancel: { photos = false }) { result in
@@ -86,8 +98,16 @@ struct ServeScopeView: View {
                 }
             } message: { Text("影片、證據畫面與分析報告都會從這台裝置移除。") }
         }
+        .alert("請再試一次", isPresented: Binding(get: { edits.error != nil }, set: { if !$0 { edits.error = nil } })) {
+            Button("知道了", role: .cancel) { edits.error = nil }
+        } message: { Text(edits.error ?? "") }
         .tint(CourtStyle.accent)
         .preferredColorScheme(.dark)
+    }
+
+    /// A video that has just come in opens by itself, unless the user went elsewhere in the meantime.
+    private func openEdit(_ id: UUID) {
+        if page == .cut, openEdits.isEmpty { openEdits = [id] }
     }
 
     private var header: some View {
@@ -96,13 +116,25 @@ struct ServeScopeView: View {
                 Image(systemName: "tennisball.fill").font(.title).foregroundStyle(CourtStyle.accent)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("SERVESCOPE").font(.system(.headline, design: .rounded).weight(.black)).tracking(2)
-                    Text("你的隨身發球練習室").font(.caption).foregroundStyle(.secondary)
+                    Text("你的隨身網球練習室").font(.caption).foregroundStyle(.secondary)
                 }
             }
             Spacer()
             Button { about = true } label: { Image(systemName: "info.circle").font(.title2).frame(width: 44, height: 44) }
                 .accessibilityLabel("隱私與分析方法")
                 .accessibilityIdentifier("about")
+        }
+    }
+
+    private var serveContent: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            Picker("發球分析", selection: $history) {
+                Text("新的分析").tag(false)
+                Text("練習紀錄").tag(true)
+            }.pickerStyle(.segmented).accessibilityIdentifier("servePages")
+            if history { historyContent }
+            else if store.isAnalyzing { analysisProgress }
+            else { startContent }
         }
     }
 
@@ -222,11 +254,17 @@ struct ServeScopeView: View {
 
     private var navigation: some View {
         HStack(spacing: 12) {
-            Button { history = false } label: { Label("分析發球", systemImage: "viewfinder").frame(maxWidth: .infinity).padding(.vertical, 14) }
-                .foregroundStyle(history ? Color.secondary : CourtStyle.accent).accessibilityIdentifier("analysisTab")
-            Button { history = true } label: { Label("練習紀錄", systemImage: "clock.arrow.circlepath").frame(maxWidth: .infinity).padding(.vertical, 14) }
-                .foregroundStyle(history ? CourtStyle.accent : Color.secondary).accessibilityIdentifier("historyTab")
+            tab(.cut, "自動剪輯", "scissors").accessibilityIdentifier("cutTab")
+            tab(.serve, "發球分析", "figure.tennis").accessibilityIdentifier("analysisTab")
         }.font(.subheadline.weight(.semibold)).padding(.horizontal, 24).background(CourtStyle.card)
+            // Like the system's own tab bars, it keeps its height when the text is very large.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
+    private func tab(_ target: Page, _ title: String, _ icon: String) -> some View {
+        Button { page = target } label: { Label(title, systemImage: icon).frame(maxWidth: .infinity).padding(.vertical, 14) }
+            .foregroundStyle(page == target ? CourtStyle.accent : Color.secondary)
+            .accessibilityAddTraits(page == target ? .isSelected : [])
     }
 
     private func guidance(_ icon: String, _ title: String, _ detail: String) -> some View {

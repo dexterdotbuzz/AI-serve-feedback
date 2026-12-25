@@ -16,7 +16,7 @@ struct ReportView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 18) {
                     summary
                     if report.serves.isEmpty {
                         retake
@@ -516,9 +516,12 @@ struct AboutView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     Text("每個判斷，都有依據。").font(.largeTitle.bold())
-                    Text("ServeScope 使用 Apple Vision 在 iPhone 或 iPad 內辨識人體關節，結合 Rate My Tennis 的發球檢查點、證據規則與帶次數的練習建議。")
+                    Text("自動剪輯先聽影片裡的擊球聲，再用 Apple Vision 看近端球員有沒有揮拍，留下有打到球的回合。")
+                    Text("發球分析使用 Apple Vision 在 iPhone 或 iPad 內辨識人體關節，結合 Rate My Tennis 的發球檢查點、證據規則與帶次數的練習建議。")
                     Text("你的資料，由你掌握。").font(.title2.bold())
-                    Text("沒有註冊、追蹤器、廣告或分析伺服器。影片、骨架與報告只保存在這台裝置的 App 私有空間，並排除雲端備份。你可以在練習紀錄刪除；只有點選分享時，才會把報告交給你選擇的 App。錄影時，相機與麥克風只用來製作本機影片；分析不使用聲音。照片選取器只提供你選取的影片。")
+                    Text("沒有註冊、追蹤器、廣告或分析伺服器。你選的影片、剪輯結果、骨架與報告只保存在這台裝置的 App 私有空間，並排除雲端備份。你可以隨時刪除剪輯或練習紀錄，App 裡的影片副本會一起移除。只有按下存檔時，剪好的影片才會加進相簿；只有點選分享時，才會把報告交給你選擇的 App。錄影時，相機與麥克風只用來製作本機影片。自動剪輯會用影片的聲音找擊球，發球分析不使用聲音。照片選取器只提供你選取的影片。")
+                    Text("剪完，先看一眼。").font(.title2.bold())
+                    Text("自動剪輯可能漏掉或誤判回合，尤其是隔壁球場也在打球、現場很吵，或畫面看不清楚近端球員的時候。存檔前可以逐一播放，把誤判的回合拿掉。")
                     Text("看得見的，才提供建議。").font(.title2.bold())
                     Text("完整動作需包含準備、獎盃姿勢、快速向上伸展與隨揮。多人或不清楚的畫面略過。觸球時機是推估，2D 角度會受視角影響，誤差可能超過 ±10°。至少三次可讀動作才判定重複問題；後方角度略過膝角與肘角建議。不提供球速、落點、進球率或 NTRP 分級。")
                     Text("這是練習輔助，不能取代現場教練或醫療建議。請在無痛、舒適的範圍練習。")

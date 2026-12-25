@@ -27,7 +27,9 @@
 	<key>NSCameraUsageDescription</key>
 	<string>錄製你的發球影片，僅在這台裝置進行動作分析。</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>錄製發球影片時保留現場聲音；聲音不會上傳，分析不使用聲音。</string>
+	<string>錄製發球影片時保留現場聲音；聲音不會上傳，發球分析不使用聲音。</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>把剪好的影片存進你的相簿。</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

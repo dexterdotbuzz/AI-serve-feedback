@@ -85,14 +85,14 @@ enum VideoAnalyzer {
         guard reader.canAdd(output) else { throw AnalysisError.invalidVideo }
         reader.add(output)
         guard reader.startReading() else { throw reader.error ?? AnalysisError.unreadable }
-        defer { reader.cancelReading() }
+        defer { close(reader) }
         let request = VNDetectHumanBodyPoseRequest()
         let cropRequest = VNDetectHumanBodyPoseRequest()
         let imageContext = CIContext(options: [.cacheIntermediates: false])
         var frames: [PoseFrame] = []
         var readable = 0
         var multiple = 0
-        while let sample = output.copyNextSampleBuffer() {
+        while let sample = await nextSample(from: output) {
             try Task.checkCancellation()
             try autoreleasepool {
                 let timestamp = CMSampleBufferGetPresentationTimeStamp(sample)
@@ -154,14 +154,14 @@ enum VideoAnalyzer {
         guard reader.status == .completed else { throw reader.error ?? AnalysisError.unreadable }
         try Task.checkCancellation()
         var serves = ServeDetector.detect(frames: frames, hand: hand, cameraAngle: angle)
-        try writeEvidence(asset: asset, track: track, composition: composition, serves: &serves, folder: folder)
+        try await writeEvidence(asset: asset, track: track, composition: composition, serves: &serves, folder: folder)
         progress(1)
         return SessionReport(hand: hand, cameraAngle: angle, duration: duration, analyzedFrames: frames.count,
                              readableFrames: readable, multiplePersonFrames: multiple, serves: serves)
     }
 
     static func writeEvidence(asset: AVAsset, track: AVAssetTrack, composition: AVVideoComposition,
-                              serves: inout [ServeEvidence], folder: URL) throws {
+                              serves: inout [ServeEvidence], folder: URL) async throws {
         let jobs = serves.enumerated().flatMap { index, serve in
             serve.phases.enumerated().map { (serve: index, phase: $0.offset, time: $0.element.time) }
         }.sorted { $0.time < $1.time }
@@ -171,13 +171,13 @@ enum VideoAnalyzer {
         guard reader.canAdd(output) else { throw AnalysisError.unreadable }
         reader.add(output)
         guard reader.startReading() else { throw reader.error ?? AnalysisError.unreadable }
-        defer { reader.cancelReading() }
+        defer { close(reader) }
         let context = CIContext(options: [.cacheIntermediates: false])
         var names = Array(repeating: Array(repeating: "", count: 4), count: serves.count)
         var index = 0
         // Replay the identical composition, not an approximate seek. Only requested buffers are
         // encoded, so memory stays bounded and every JPEG matches the analysed pixel buffer.
-        while index < jobs.count, let sample = output.copyNextSampleBuffer() {
+        while index < jobs.count, let sample = await nextSample(from: output) {
             try Task.checkCancellation()
             try autoreleasepool {
                 let time = CMSampleBufferGetPresentationTimeStamp(sample).seconds
@@ -201,6 +201,21 @@ enum VideoAnalyzer {
         }
         guard index == jobs.count else { throw reader.error ?? AnalysisError.unreadable }
         for index in serves.indices { serves[index].imageNames = names[index] }
+    }
+
+    /// Waits outside of Swift's threads: there are only as many as cores, and the system needs one of them to deliver a picture.
+    /// Only the waiting happens there. Whether the analysis was cancelled is something only its own task knows.
+    private static func nextSample(from output: AVAssetReaderOutput) async -> CMSampleBuffer? {
+        nonisolated(unsafe) let output = output // Used by one thread at a time: this one waits meanwhile.
+        return await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async { continuation.resume(returning: output.copyNextSampleBuffer()) }
+        }
+    }
+
+    /// Closing a reader that is still at work waits for the system in the same way. Nothing depends on when that is over.
+    private static func close(_ reader: AVAssetReader) {
+        nonisolated(unsafe) let reader = reader // Nobody else uses it any more.
+        DispatchQueue.global(qos: .userInitiated).async { reader.cancelReading() }
     }
 
     private static func makeReaderOutput(track: AVAssetTrack, composition: AVVideoComposition) -> AVAssetReaderVideoCompositionOutput {

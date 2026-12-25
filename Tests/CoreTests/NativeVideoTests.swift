@@ -60,7 +60,7 @@ final class NativeVideoTests: XCTestCase {
             PoseFrame(time: Double(index) / 30, width: 320, height: 240, joints: [:], timestampValue: Int64(index * 20), timestampTimescale: 600)
         }
         var serves = [ServeEvidence(ready: frame(0), trophy: frame(10), contact: frame(11), finish: frame(15), elbowAngle: nil, kneeAngle: nil, reachHeight: 0, confidence: 1)]
-        try VideoAnalyzer.writeEvidence(asset: asset, track: track, composition: composition, serves: &serves, folder: directory)
+        try await VideoAnalyzer.writeEvidence(asset: asset, track: track, composition: composition, serves: &serves, folder: directory)
         let imageURL = directory.appendingPathComponent(serves[0].imageNames[2])
         let source = try XCTUnwrap(CGImageSourceCreateWithURL(imageURL as CFURL, nil))
         let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
