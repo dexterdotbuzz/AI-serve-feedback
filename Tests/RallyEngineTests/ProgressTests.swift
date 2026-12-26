@@ -1,9 +1,11 @@
 import AVFoundation
 import os
 import Testing
+import XCTest
 @testable import RallyEngine
 
-@Suite(.serialized) struct WatchingProgressTests {
+/// These are XCTests because nothing else runs beside those. Each part that is being watched keeps a Swift thread, and there are only as many as cores.
+final class WatchingProgressTests: XCTestCase {
     /// Nobody is in the picture, but the watcher looks just as often.
     private let home = PlayerHome(centre: [192, 108], torso: 40)
 
@@ -17,23 +19,25 @@ import Testing
     }
 
     /// A part can be forty seconds long. Telling only that one is finished says too little about how long the others will take.
-    @Test func isToldWhilePartsAreStillBeingWatched() async throws {
+    func testIsToldWhilePartsAreStillBeingWatched() async throws {
         let fractions = try await told(watching: [0...2, 1...3.8])
-        #expect(fractions == fractions.sorted())
-        for (before, after) in zip([0] + fractions, fractions) { #expect(after - before < 0.1) }
-        #expect(fractions.last == 1)
+        XCTAssertEqual(fractions, fractions.sorted())
+        for (before, after) in zip([0] + fractions, fractions) { XCTAssertLessThan(after - before, 0.1) }
+        XCTAssertEqual(fractions.last, 1)
     }
 
-    @Test func aPartThatIsRepeatedCountsFromTheBeginning() async throws {
+    func testAPartThatIsRepeatedCountsFromTheBeginning() async throws {
         let interruptions = OSAllocatedUnfairLock(initialState: [0, 1])
         var analyzer = MatchAnalyzer()
         analyzer.interruptions = { interruptions.withLock { $0.count > 1 ? $0.removeFirst() : $0[0] } }
         let fractions = try await told(watching: [0...3], by: analyzer)
         let falls = zip(fractions, fractions.dropFirst()).filter { $0 > $1 }
-        #expect(falls.count == 1)
-        #expect(falls.first.map { $0.0 > 0.9 && $0.1 < 0.1 } == true)
-        #expect(fractions.max() == 1)
-        #expect(fractions.last == 1)
+        XCTAssertEqual(falls.count, 1)
+        let fall = try XCTUnwrap(falls.first)
+        XCTAssertGreaterThan(fall.0, 0.9)
+        XCTAssertLessThan(fall.1, 0.1)
+        XCTAssertEqual(fractions.max(), 1)
+        XCTAssertEqual(fractions.last, 1)
     }
 }
 

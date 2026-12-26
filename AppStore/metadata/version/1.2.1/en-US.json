@@ -3,5 +3,5 @@
   "keywords": "tennis,rally,highlights,auto cut,video,editor,match,serve,coach,practice,slow motion,offline",
   "promotionalText": "Pick a tennis video, tap once, and keep only the rallies. Every rally plus a one-minute highlight, edited on your device.",
   "supportUrl": "https://dexterdotbuzz.github.io/AI-serve-feedback/support.html",
-  "whatsNew": "Fixed:\n• The time left is right from the start of a cut. At first it used to be several times too long.\n• Some rallies were split into two parts with hardly anything between them. They now stay in one piece.\n• Each recording made in the app left a small hidden preview picture in the app's storage. It is now cleared when you close the camera, and so are the ones left before."
+  "whatsNew": "Fixed:\n• At the start of a cut, the time left was several times too long. It is now about right as soon as it appears.\n• Some rallies were split into two parts with hardly anything between them. They now stay in one piece.\n• Each recording made in the app left a small hidden preview picture in the app's storage. It is now cleared when you close the camera, and so are the ones left before."
 }

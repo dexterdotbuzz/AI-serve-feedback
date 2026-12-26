@@ -73,23 +73,49 @@ final class AutoCutTests: XCTestCase {
         XCTAssertEqual(store.edit(edit.id)?.report?.rallies.count, 3)
     }
 
-    /// iOS spoils what is under way when the app leaves the screen, and that is watched again.
-    func testABreakNeitherTurnsTheProgressBackNorCountsAsWork() async throws {
-        let edit = try await store.add(try RallyFixture.copy(to: directory), assetID: nil)
+    /// One percent a second, and ten minutes in another app after the first forty.
+    private func watch(_ job: CutJob, percent: Int, after seconds: Int, gate: ForegroundGate) {
+        let progress = MatchAnalyzer.Progress(stage: .watching, fraction: Double(percent) / 100, sounds: [])
+        job.show(progress, gate: gate, at: Date(timeIntervalSinceReferenceDate: Double(seconds)))
+    }
+
+    private func jobAtFortyPercent(of edit: Edit, gate: ForegroundGate) throws -> CutJob {
         let job = CutJob()
         job.start(edit, in: store)
-        func watched(_ percent: Int, after seconds: Int, interruptions: Int) {
-            let progress = MatchAnalyzer.Progress(stage: .watching, fraction: Double(percent) / 100, sounds: [])
-            job.show(progress, interruptions: interruptions, at: Date(timeIntervalSinceReferenceDate: Double(seconds)))
-        }
-        for percent in 0...40 { watched(percent, after: percent, interruptions: 0) }
-        let shown = job.fraction
+        for percent in 0...40 { watch(job, percent: percent, after: percent, gate: gate) }
         XCTAssertEqual(try XCTUnwrap(job.secondsLeft), 60, accuracy: 0.01)
+        return job
+    }
 
-        watched(30, after: 640, interruptions: 1)
+    /// iOS lets the app go on for a moment after it has left the screen. Then everything stands still until it is back.
+    func testABreakDoesNotCountAsWork() async throws {
+        let edit = try await store.add(try RallyFixture.copy(to: directory), assetID: nil)
+        let gate = ForegroundGate()
+        let job = try jobAtFortyPercent(of: edit, gate: gate)
+        gate.close()
+        watch(job, percent: 41, after: 41, gate: gate)
+        gate.open()
+        for percent in 42...60 {
+            watch(job, percent: percent, after: 600 + percent, gate: gate)
+            XCTAssertEqual(try XCTUnwrap(job.secondsLeft), Double(100 - percent), accuracy: 20, "at \(percent) %")
+        }
+        XCTAssertEqual(try XCTUnwrap(job.secondsLeft), 40, accuracy: 0.01)
+        job.cancel()
+        try await wait(for: "the cancellation", seconds: 5) { !job.isRunning }
+    }
+
+    /// iOS spoils what is under way when the app leaves the screen, and that is watched again.
+    func testABreakDoesNotTurnTheProgressBack() async throws {
+        let edit = try await store.add(try RallyFixture.copy(to: directory), assetID: nil)
+        let gate = ForegroundGate()
+        let job = try jobAtFortyPercent(of: edit, gate: gate)
+        let shown = job.fraction
+        gate.close()
+        gate.open()
+        watch(job, percent: 30, after: 640, gate: gate)
         XCTAssertEqual(job.fraction, shown)
         XCTAssertEqual(try XCTUnwrap(job.secondsLeft), 60, accuracy: 0.01, "The last answer stays until there is a new one")
-        for percent in 31...50 { watched(percent, after: 610 + percent, interruptions: 1) }
+        for percent in 31...50 { watch(job, percent: percent, after: 610 + percent, gate: gate) }
         XCTAssertGreaterThan(job.fraction, shown)
         XCTAssertEqual(try XCTUnwrap(job.secondsLeft), 50, accuracy: 0.01)
 
