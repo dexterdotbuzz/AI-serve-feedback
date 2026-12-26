@@ -120,6 +120,58 @@ final class EditStoreTests: XCTestCase {
         for leftover in leftovers { XCTAssertFalse(FileManager.default.fileExists(atPath: leftover.path)) }
         XCTAssertTrue(FileManager.default.fileExists(atPath: unrelated.path))
     }
+
+    // MARK: Camera
+
+    /// Names as the camera page of iOS 27.2 gives them.
+    private func recording() throws -> (video: URL, picture: URL) {
+        let name = FileManager.default.temporaryDirectory.appendingPathComponent("81995321111__\(UUID().uuidString)")
+        let files = (video: name.appendingPathExtension("MOV"), picture: name.appendingPathExtension("largeThumbnail"))
+        try Data("a serve".utf8).write(to: files.video)
+        try Data("a small picture".utf8).write(to: files.picture)
+        return files
+    }
+
+    private func exists(_ file: URL) -> Bool { FileManager.default.fileExists(atPath: file.path) }
+
+    /// The small picture always stays behind, and the recording as well when the app ends before the camera page is closed.
+    func testWhatTheCameraLeftBehindIsClearedAtTheNextLaunch() throws {
+        let (video, picture) = try recording()
+        _ = EditStore(root: directory.appendingPathComponent("edits"))
+        XCTAssertFalse(exists(video))
+        XCTAssertFalse(exists(picture))
+    }
+
+    func testClosingTheCameraClearsNothingElse() throws {
+        let (video, picture) = try recording()
+        let folder = FileManager.default.temporaryDirectory
+        let others = [
+            TemporaryVideos.file(), folder.appendingPathComponent("81995321111__notes.txt"),
+            folder.appendingPathComponent("\(UUID().uuidString).MOV"), folder.appendingPathComponent("mine__\(UUID().uuidString).MOV"),
+        ]
+        for file in others { try Data("in use".utf8).write(to: file) }
+        defer { for file in others { try? FileManager.default.removeItem(at: file) } }
+        TemporaryVideos.clearCamera()
+        XCTAssertFalse(exists(video))
+        XCTAssertFalse(exists(picture))
+        for file in others { XCTAssertTrue(exists(file), file.lastPathComponent) }
+    }
+
+    /// The camera page is closed while the recording is still being analysed.
+    func testARecordingIsKeptWhenTheCameraIsClosed() throws {
+        let (video, picture) = try recording()
+        var received: URL?
+        let camera = CameraRecorder { received = $0 }.makeCoordinator()
+        camera.imagePickerController(UIImagePickerController(), didFinishPickingMediaWithInfo: [.mediaURL: video])
+        TemporaryVideos.clearCamera()
+        let kept = try XCTUnwrap(received)
+        XCTAssertEqual(try? Data(contentsOf: kept), Data("a serve".utf8))
+        XCTAssertFalse(exists(video))
+        XCTAssertFalse(exists(picture))
+
+        _ = EditStore(root: directory.appendingPathComponent("edits"))
+        XCTAssertFalse(exists(kept), "The app was closed during the analysis")
+    }
 }
 
 /// Fifty seconds of a drawn court with hiss and twelve knocks: rallies of four, six and two hits. No real play and no person.

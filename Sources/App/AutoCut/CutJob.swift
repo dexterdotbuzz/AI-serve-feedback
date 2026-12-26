@@ -20,7 +20,7 @@ final class CutJob: ObservableObject {
     @Published var problem: String?
 
     private var task: Task<Void, Never>?
-    private var started: (at: Date, fraction: Double)?
+    private var timeLeft = TimeLeft()
     private var seenInterruptions = 0
 
     var isRunning: Bool { phase != .waiting }
@@ -31,7 +31,8 @@ final class CutJob: ObservableObject {
         fraction = 0
         secondsLeft = nil
         sounds = []
-        started = nil
+        timeLeft = TimeLeft()
+        seenInterruptions = 0
         UIApplication.shared.isIdleTimerDisabled = true
         task = Task {
             defer {
@@ -67,22 +68,19 @@ final class CutJob: ObservableObject {
         return (report, isTypical ? -began.timeIntervalSinceNow / report.duration : nil)
     }
 
-    private func show(_ progress: MatchAnalyzer.Progress, interruptions: Int) {
+    func show(_ progress: MatchAnalyzer.Progress, interruptions: Int, at now: Date = Date()) {
         guard isRunning else { return }
-        let phase = progress.stage == .listening ? Phase.listening : .watching
-        // Listening is quick; give it the first tenth.
-        let fraction = progress.stage == .listening ? progress.fraction * 0.1 : 0.1 + progress.fraction * 0.9
-        if self.phase != phase || seenInterruptions != interruptions || started == nil {
-            self.phase = phase
-            seenInterruptions = interruptions
-            started = (Date(), fraction)
-            secondsLeft = nil
-        }
-        self.fraction = fraction
+        phase = progress.stage == .listening ? .listening : .watching
+        // Listening is quick; give it the first tenth. The percentage never falls, not even when something is watched again after an interruption.
+        fraction = max(fraction, progress.stage == .listening ? progress.fraction * 0.1 : 0.1 + progress.fraction * 0.9)
         sounds = progress.sounds
-        if phase == .watching, let started, fraction - started.fraction > 0.04 {
-            secondsLeft = -started.at.timeIntervalSinceNow * (1 - fraction) / (fraction - started.fraction)
+        guard progress.stage == .watching else { return }
+        if seenInterruptions != interruptions {
+            seenInterruptions = interruptions
+            timeLeft.restart()
         }
+        timeLeft.update(progress.fraction, at: now)
+        secondsLeft = timeLeft.seconds
     }
 
     private static func explain(_ error: Error) -> String {

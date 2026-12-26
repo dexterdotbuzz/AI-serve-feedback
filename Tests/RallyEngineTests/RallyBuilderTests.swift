@@ -71,14 +71,27 @@ struct RallyBuilderTests {
         #expect(abs(build([far(8.2), hit(10), hit(13)])[0].start - 6.2) < 0.001)
     }
 
-    /// The other side hits just before our last ball, then feeds the next one. That earlier hit belongs to the rally it was in.
-    @Test func aRallyKeepsItsLastHitWhenTheNextOneFollowsSoon() {
+    /// The other side hits just before our last ball, then feeds the next one. Nothing between them can be cut out, so it is one rally.
+    @Test func ralliesThatTouchAreOne() {
         let struck = Event(time: 108.9, cue: .farHit, strength: 11, travel: 1.1)
         let rallies = build([hit(104), hit(107), struck, hit(110), far(112.7), hit(115.6), hit(118)])
-        #expect(rallies.count == 2)
-        #expect(rallies[0].end > 110.5)
-        #expect(rallies.allSatisfy { rally in rally.shots.allSatisfy { (rally.start...rally.end).contains($0) } })
-        #expect(rallies.map(\.shots.count) == [3, 2])
+        #expect(rallies.map(\.id) == [1])
+        #expect(rallies.map(\.start) == [102])
+        #expect(rallies.map(\.end) == [120.5])
+        #expect(rallies.map(\.shots) == [[104, 107, 110, 115.6, 118]])
+    }
+
+    /// After a cut of a quarter of a second the same rally seems to go on. Such a cut saves nothing and looks like a mistake.
+    @Test(arguments: [(19.2, 1), (19.5, 2)]) func aCutTakesOutAtLeastHalfASecond(next: Double, rallies: Int) {
+        // The first rally is shown until 16.9 and the next one from two seconds before its first hit.
+        #expect(build([hit(10), hit(13), far(14.4), hit(next), hit(22)]).count == rallies)
+    }
+
+    /// A hit that would not make a rally on its own is part of the one around it.
+    @Test func whatHappensBetweenJoinedRalliesCounts() {
+        let bump = Event(time: 18.6, cue: .hit, strength: 7, travel: 1.3)
+        let rallies = build([hit(10), hit(13), far(15), bump, far(19.2), far(21.2), hit(24.2), hit(27)])
+        #expect(rallies.map(\.shots) == [[10, 13, 18.6, 24.2, 27]])
     }
 
     @Test func clipsStayInsideTheVideoAndNeverOverlap() {

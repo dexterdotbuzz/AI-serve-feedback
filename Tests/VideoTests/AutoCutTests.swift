@@ -73,6 +73,35 @@ final class AutoCutTests: XCTestCase {
         XCTAssertEqual(store.edit(edit.id)?.report?.rallies.count, 3)
     }
 
+    /// iOS spoils what is under way when the app leaves the screen, and that is watched again.
+    func testABreakNeitherTurnsTheProgressBackNorCountsAsWork() async throws {
+        let edit = try await store.add(try RallyFixture.copy(to: directory), assetID: nil)
+        let job = CutJob()
+        job.start(edit, in: store)
+        func watched(_ percent: Int, after seconds: Int, interruptions: Int) {
+            let progress = MatchAnalyzer.Progress(stage: .watching, fraction: Double(percent) / 100, sounds: [])
+            job.show(progress, interruptions: interruptions, at: Date(timeIntervalSinceReferenceDate: Double(seconds)))
+        }
+        for percent in 0...40 { watched(percent, after: percent, interruptions: 0) }
+        let shown = job.fraction
+        XCTAssertEqual(try XCTUnwrap(job.secondsLeft), 60, accuracy: 0.01)
+
+        watched(30, after: 640, interruptions: 1)
+        XCTAssertEqual(job.fraction, shown)
+        XCTAssertEqual(try XCTUnwrap(job.secondsLeft), 60, accuracy: 0.01, "The last answer stays until there is a new one")
+        for percent in 31...50 { watched(percent, after: 610 + percent, interruptions: 1) }
+        XCTAssertGreaterThan(job.fraction, shown)
+        XCTAssertEqual(try XCTUnwrap(job.secondsLeft), 50, accuracy: 0.01)
+
+        job.cancel()
+        try await wait(for: "the cancellation", seconds: 5) { !job.isRunning }
+        job.start(edit, in: store)
+        XCTAssertEqual(job.fraction, 0)
+        XCTAssertNil(job.secondsLeft, "What was left of the last attempt says nothing about this one")
+        job.cancel()
+        try await wait(for: "the second cancellation", seconds: 5) { !job.isRunning }
+    }
+
     func testAVideoWithoutSoundSaysWhyItCannotBeCut() async throws {
         let edit = try await store.add(try await RallyFixture.silentCopy(to: directory), assetID: nil)
         let job = CutJob()

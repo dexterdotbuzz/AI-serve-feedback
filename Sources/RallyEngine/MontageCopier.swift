@@ -171,18 +171,11 @@ struct MontageCopier: @unchecked Sendable {
     /// One file being written by two tasks.
     private final class Session: @unchecked Sendable {
         private let writer: AVAssetWriter
-        private let total: Double
-        private let tracks: Int
-        private let progress: @Sendable (Double) -> Void
-        private let lock = NSLock()
-        private var reached: [ObjectIdentifier: Double] = [:]
-        private var told = 0.0
+        private let written: SharedProgress
 
         init(writer: AVAssetWriter, total: Double, tracks: Int, progress: @escaping @Sendable (Double) -> Void) {
             self.writer = writer
-            self.total = max(total, 0.001)
-            self.tracks = tracks
-            self.progress = progress
+            written = SharedProgress(total: total * Double(tracks), tell: progress)
         }
 
         func append(_ sample: CMSampleBuffer, to input: AVAssetWriterInput) async throws {
@@ -193,18 +186,7 @@ struct MontageCopier: @unchecked Sendable {
             }
             let time = max(0, sample.presentationTimeStamp.seconds)
             guard input.append(sample) else { throw writer.error ?? MatchError.unreadable }
-            report(time, for: input)
-        }
-
-        /// Once for each percent. There can be a hundred thousand pictures, and whoever shows the progress draws a page again each time.
-        private func report(_ time: Double, for input: AVAssetWriterInput) {
-            lock.withLock {
-                reached[ObjectIdentifier(input)] = time
-                let fraction = min(1, reached.values.reduce(0, +) / (total * Double(tracks)))
-                guard fraction >= told + 0.01 else { return }
-                told = fraction
-                progress(fraction)
-            }
+            written.reached(time, in: ObjectIdentifier(input))
         }
     }
 }
