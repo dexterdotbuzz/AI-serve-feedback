@@ -42,6 +42,8 @@ struct RallyBuilder {
     /// Room kept before the first and after the last hit.
     var leadIn = 2.0
     var leadOut = 2.5
+    /// A shorter cut saves nothing and looks like a mistake. Mostly it is one: a swing in the middle of a rally was not made out.
+    var shortestCut = 0.5
 
     /// Set when the camera angle hides the near player. Sounds then have to speak for themselves.
     var soundOnly = false
@@ -98,16 +100,17 @@ struct RallyBuilder {
             }
         }
 
-        let played = groups.filter(isPlay)
-        let ends = [-Double.infinity] + played.map { $0.last!.time }
-        var rallies = played.indices.map { rally(id: $0 + 1, clear: played[$0], after: ends[$0], weak: weak, duration: duration) }
-        for i in rallies.indices.dropFirst() where rallies[i].start < rallies[i - 1].end {
-            // Two rallies with less than a breath between them share the border instead of repeating footage.
-            let border = (rallies[i].start + rallies[i - 1].end) / 2
-            rallies[i - 1].end = border
-            rallies[i].start = border
+        func made(_ clear: [Event], id: Int = 0) -> Rally { rally(id: id, clear: clear, weak: weak, duration: duration) }
+
+        var played: [[Event]] = []
+        for group in groups where isPlay(group) {
+            if let last = played.last, made(group).start - made(last).end < shortestCut {
+                played[played.count - 1] = clear.filter { (last.first!.time...group.last!.time).contains($0.time) }
+            } else {
+                played.append(group)
+            }
         }
-        return rallies
+        return played.enumerated().map { made($1, id: $0 + 1) }
     }
 
     /// Typical time between nearby hits, ignoring the gap being judged and real pauses.
@@ -135,13 +138,12 @@ struct RallyBuilder {
         return hits.count >= 3 || hits.contains { $0.travel >= 1.8 || ($0.strength >= 11 && $0.travel >= 1.3) }
     }
 
-    /// - Parameter after: The last clear hit of the rally before this one. Whatever came earlier belongs to that one.
-    private func rally(id: Int, clear: [Event], after: Double, weak: [Event], duration: Double) -> Rally {
+    private func rally(id: Int, clear: [Event], weak: [Event], duration: Double) -> Rally {
         let firstClear = clear.first!.time, lastClear = clear.last!.time
         var events = clear + weak.filter { $0.time > firstClear && $0.time < lastClear }
 
         // The other player's serve or feed, and possibly our own soft one before that, happen just before the first clear hit.
-        let far = weak.filter { $0.cue == .farHit && $0.time > after }
+        let far = weak.filter { $0.cue == .farHit }
         for _ in 0..<2 {
             let earliest = events.map(\.time).min()!
             if let lead = far.last(where: { (0.6...($0.travel >= 1 ? 4 : 3)).contains(earliest - $0.time) }) { events.append(lead) }

@@ -118,9 +118,31 @@ enum TemporaryVideos {
     static func file(type: String = "mov") -> URL { folder().appendingPathExtension(type) }
     static func folder() -> URL { FileManager.default.temporaryDirectory.appendingPathComponent(prefix + UUID().uuidString) }
 
-    static func clear() {
-        for name in (try? FileManager.default.contentsOfDirectory(atPath: FileManager.default.temporaryDirectory.path)) ?? [] where name.hasPrefix(prefix) {
-            try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent(name))
+    /// Gives a recording a name like the others have, so that it is not cleared with what else the camera left behind.
+    static func takeOver(_ video: URL) -> URL {
+        let own = file(type: video.pathExtension)
+        // If this fails there is no video under the new name, and whoever opens it says so.
+        try? FileManager.default.moveItem(at: video, to: own)
+        return own
+    }
+
+    /// For the start of the app, when none of them is in use.
+    static func clear() { remove { $0.hasPrefix(prefix) || isFromCamera($0) } }
+
+    /// The camera page of the system records into the same folder. A small picture of each recording always stays behind there,
+    /// and the recording as well when the app ends before the page is closed.
+    static func clearCamera() { remove(isFromCamera) }
+
+    /// Something like 81995321111__0F8C6E5B-3C1D-4E2A-9B7F-5D6A1C2E3F40.MOV
+    private static func isFromCamera(_ name: String) -> Bool {
+        let parts = (name as NSString).deletingPathExtension.components(separatedBy: "__")
+        return parts.count == 2 && Int(parts[0]) != nil && UUID(uuidString: parts[1]) != nil
+    }
+
+    private static func remove(_ isUseless: (String) -> Bool) {
+        let folder = FileManager.default.temporaryDirectory
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where isUseless(name) {
+            try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
         }
     }
 }

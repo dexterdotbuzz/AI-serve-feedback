@@ -73,6 +73,63 @@ final class AutoCutTests: XCTestCase {
         XCTAssertEqual(store.edit(edit.id)?.report?.rallies.count, 3)
     }
 
+    /// One percent a second, and ten minutes in another app after the first forty.
+    private func watch(_ job: CutJob, percent: Int, after seconds: Int, gate: ForegroundGate) {
+        let progress = MatchAnalyzer.Progress(stage: .watching, fraction: Double(percent) / 100, sounds: [])
+        job.show(progress, gate: gate, at: Date(timeIntervalSinceReferenceDate: Double(seconds)))
+    }
+
+    private func jobAtFortyPercent(of edit: Edit, gate: ForegroundGate) throws -> CutJob {
+        // The first test can begin before the app is on the screen.
+        gate.open()
+        let job = CutJob()
+        job.start(edit, in: store)
+        for percent in 0...40 { watch(job, percent: percent, after: percent, gate: gate) }
+        XCTAssertEqual(try XCTUnwrap(job.secondsLeft), 60, accuracy: 0.01)
+        return job
+    }
+
+    /// iOS lets the app go on for a moment after it has left the screen. Then everything stands still until it is back.
+    func testABreakDoesNotCountAsWork() async throws {
+        let edit = try await store.add(try RallyFixture.copy(to: directory), assetID: nil)
+        let gate = ForegroundGate()
+        let job = try jobAtFortyPercent(of: edit, gate: gate)
+        gate.close()
+        watch(job, percent: 41, after: 41, gate: gate)
+        gate.open()
+        for percent in 42...60 {
+            watch(job, percent: percent, after: 600 + percent, gate: gate)
+            XCTAssertEqual(try XCTUnwrap(job.secondsLeft), Double(100 - percent), accuracy: 20, "at \(percent) %")
+        }
+        XCTAssertEqual(try XCTUnwrap(job.secondsLeft), 40, accuracy: 0.01)
+        job.cancel()
+        try await wait(for: "the cancellation", seconds: 5) { !job.isRunning }
+    }
+
+    /// iOS spoils what is under way when the app leaves the screen, and that is watched again.
+    func testABreakDoesNotTurnTheProgressBack() async throws {
+        let edit = try await store.add(try RallyFixture.copy(to: directory), assetID: nil)
+        let gate = ForegroundGate()
+        let job = try jobAtFortyPercent(of: edit, gate: gate)
+        let shown = job.fraction
+        gate.close()
+        gate.open()
+        watch(job, percent: 30, after: 640, gate: gate)
+        XCTAssertEqual(job.fraction, shown)
+        XCTAssertEqual(try XCTUnwrap(job.secondsLeft), 60, accuracy: 0.01, "The last answer stays until there is a new one")
+        for percent in 31...50 { watch(job, percent: percent, after: 610 + percent, gate: gate) }
+        XCTAssertGreaterThan(job.fraction, shown)
+        XCTAssertEqual(try XCTUnwrap(job.secondsLeft), 50, accuracy: 0.01)
+
+        job.cancel()
+        try await wait(for: "the cancellation", seconds: 5) { !job.isRunning }
+        job.start(edit, in: store)
+        XCTAssertEqual(job.fraction, 0)
+        XCTAssertNil(job.secondsLeft, "What was left of the last attempt says nothing about this one")
+        job.cancel()
+        try await wait(for: "the second cancellation", seconds: 5) { !job.isRunning }
+    }
+
     func testAVideoWithoutSoundSaysWhyItCannotBeCut() async throws {
         let edit = try await store.add(try await RallyFixture.silentCopy(to: directory), assetID: nil)
         let job = CutJob()
@@ -206,9 +263,14 @@ final class AutoCutTests: XCTestCase {
         XCTAssertNil(model.problem)
     }
 
+    /// For tests of the system player. On a computer without a sound device it opens no video with sound, and the CI machine does not always have one.
+    private func silentEditor() async throws -> MontageEditor {
+        try await MontageEditor(asset: AVURLAsset(url: try await RallyFixture.silentCopy(to: directory)))
+    }
+
     /// Rallies can be taken out faster than the player finds its place, and all of them can go.
     func testThePlayerEndsUpWhereItWasSentAlsoWhenTheVideoChangesInBetween() async throws {
-        let editor = try await MontageEditor(asset: AVURLAsset(url: try RallyFixture.copy(to: directory)))
+        let editor = try await silentEditor()
         let clips = RallyFixture.report.rallies.map(\.clip)
         let (all, two, none) = (try await editor.montage(of: clips), try await editor.montage(of: Array(clips.prefix(2))), try await editor.montage(of: []))
         let second = all.parts[1].start
@@ -229,7 +291,7 @@ final class AutoCutTests: XCTestCase {
 
     /// A player may never answer when it is sent to the very last moment, and then it would not go anywhere else either.
     func testThePlayerComesBackFromTheVeryEnd() async throws {
-        let editor = try await MontageEditor(asset: AVURLAsset(url: try RallyFixture.copy(to: directory)))
+        let editor = try await silentEditor()
         let all = try await editor.montage(of: RallyFixture.report.rallies.map(\.clip))
         let screen = MontagePlayer()
         screen.show(all, from: 0)
@@ -262,7 +324,7 @@ final class AutoCutTests: XCTestCase {
 
     /// The full screen covers the page, which looks to SwiftUI as if the page had been left.
     func testPlayingGoesOnInFullScreenAndStopsWhenThePageIsLeft() async throws {
-        let editor = try await MontageEditor(asset: AVURLAsset(url: try RallyFixture.copy(to: directory)))
+        let editor = try await silentEditor()
         let screen = MontagePlayer()
         screen.show(try await editor.montage(of: RallyFixture.report.rallies.map(\.clip)), from: 0)
         screen.toggle()

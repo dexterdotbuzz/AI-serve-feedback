@@ -77,7 +77,7 @@ struct ServeScopeView: View {
                     if (error as NSError).code != NSUserCancelledError { store.error = error.localizedDescription }
                 }
             }
-            .sheet(isPresented: $camera) {
+            .sheet(isPresented: $camera, onDismiss: TemporaryVideos.clearCamera) {
                 CameraRecorder { url in
                     camera = false
                     if let url { store.analyze(url, removeSource: true) }
@@ -320,7 +320,7 @@ struct VideoLibraryPicker: UIViewControllerRepresentable {
             result.itemProvider.loadFileRepresentation(forTypeIdentifier: UTType.movie.identifier) { url, error in
                 do {
                     guard let url else { throw error ?? AnalysisError.unreadable }
-                    let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension(url.pathExtension)
+                    let copy = TemporaryVideos.file(type: url.pathExtension)
                     try FileManager.default.copyItem(at: url, to: copy)
                     DispatchQueue.main.async { self.onResult(.success(copy)) }
                 } catch { DispatchQueue.main.async { self.onResult(.failure(error)) } }
@@ -349,7 +349,7 @@ struct CameraRecorder: UIViewControllerRepresentable {
         init(_ completion: @escaping (URL?) -> Void) { self.completion = completion }
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { completion(nil) }
         func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
-            completion(info[.mediaURL] as? URL)
+            completion((info[.mediaURL] as? URL).map(TemporaryVideos.takeOver))
         }
     }
 }
