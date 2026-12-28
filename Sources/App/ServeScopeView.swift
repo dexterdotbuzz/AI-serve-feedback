@@ -83,6 +83,8 @@ struct ServeScopeView: View {
                     if let url { store.analyze(url, removeSource: true) }
                 }
                 .ignoresSafeArea()
+                // Swiped away in the middle of a recording, it would be lost without a question, and its small picture is written only after the page is gone.
+                .interactiveDismissDisabled()
             }
             .sheet(isPresented: $about) { AboutView() }
             .sheet(item: $store.selectedReport) { report in

@@ -305,6 +305,25 @@ final class AutoCutTests: XCTestCase {
         }
     }
 
+    /// Every video the app cuts has sound. Without a sound device the player opens not even the untouched clip, and nothing can be said about playing.
+    func testACutWithSoundPlays() async throws {
+        let clip = AVURLAsset(url: try RallyFixture.copy(to: directory))
+        let all = try await MontageEditor(asset: clip).montage(of: RallyFixture.report.rallies.map(\.clip))
+        XCTAssertEqual(all.composition.tracks(withMediaType: .audio).first?.timeRange.duration.seconds ?? 0, all.duration, accuracy: 0.1)
+
+        let untouched = AVPlayer(playerItem: AVPlayerItem(asset: clip))
+        try await wait(for: "the untouched clip") { untouched.currentItem?.status != .unknown }
+        try XCTSkipIf(untouched.currentItem?.status == .failed, "This computer has no sound device")
+
+        let second = all.parts[1].start
+        let screen = MontagePlayer()
+        screen.show(all, from: second)
+        try await wait(for: "the cut") { screen.player.currentItem?.status != .unknown }
+        XCTAssertEqual(screen.player.currentItem?.status, .readyToPlay, "\(String(describing: screen.player.currentItem?.error))")
+        screen.toggle()
+        try await wait(for: "the second rally to play") { screen.player.currentTime().seconds > second + 0.3 }
+    }
+
     private func fullScreen() -> UIViewController? {
         UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController?.presentedViewController
     }
