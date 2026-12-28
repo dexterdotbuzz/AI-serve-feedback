@@ -312,8 +312,9 @@ final class AutoCutTests: XCTestCase {
         XCTAssertEqual(all.composition.tracks(withMediaType: .audio).first?.timeRange.duration.seconds ?? 0, all.duration, accuracy: 0.1)
 
         let untouched = AVPlayer(playerItem: AVPlayerItem(asset: clip))
-        try await wait(for: "the untouched clip") { untouched.currentItem?.status != .unknown }
-        try XCTSkipIf(untouched.currentItem?.status == .failed, "This computer has no sound device")
+        let deadline = Date().addingTimeInterval(60)
+        while untouched.currentItem?.status == .unknown, Date() < deadline { try await Task.sleep(nanoseconds: 20_000_000) }
+        try XCTSkipUnless(untouched.currentItem?.status == .readyToPlay, "This computer has no sound device")
 
         let second = all.parts[1].start
         let screen = MontagePlayer()

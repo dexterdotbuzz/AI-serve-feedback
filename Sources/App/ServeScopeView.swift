@@ -77,14 +77,14 @@ struct ServeScopeView: View {
                     if (error as NSError).code != NSUserCancelledError { store.error = error.localizedDescription }
                 }
             }
-            .sheet(isPresented: $camera, onDismiss: TemporaryVideos.clearCamera) {
+            // Apple recommends the full screen for the camera. A sheet can be swiped away in the middle of a recording, which loses it without a question,
+            // and the system writes its small picture only after that.
+            .fullScreenCover(isPresented: $camera, onDismiss: TemporaryVideos.clearCamera) {
                 CameraRecorder { url in
                     camera = false
                     if let url { store.analyze(url, removeSource: true) }
                 }
                 .ignoresSafeArea()
-                // Swiped away in the middle of a recording, it would be lost without a question, and its small picture is written only after the page is gone.
-                .interactiveDismissDisabled()
             }
             .sheet(isPresented: $about) { AboutView() }
             .sheet(item: $store.selectedReport) { report in
