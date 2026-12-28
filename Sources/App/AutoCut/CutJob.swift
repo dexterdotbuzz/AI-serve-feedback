@@ -20,7 +20,7 @@ final class CutJob: ObservableObject {
     @Published var problem: String?
 
     private var task: Task<Void, Never>?
-    private var started: (at: Date, fraction: Double)?
+    private var timeLeft = TimeLeft()
     private var seenInterruptions = 0
 
     var isRunning: Bool { phase != .waiting }
@@ -31,7 +31,8 @@ final class CutJob: ObservableObject {
         fraction = 0
         secondsLeft = nil
         sounds = []
-        started = nil
+        timeLeft = TimeLeft()
+        seenInterruptions = 0
         UIApplication.shared.isIdleTimerDisabled = true
         task = Task {
             defer {
@@ -61,28 +62,26 @@ final class CutJob: ObservableObject {
         var analyzer = MatchAnalyzer()
         analyzer.interruptions = { await gate.pass() }
         let report = try await analyzer.analyze(AVURLAsset(url: video)) { progress in
-            Task { @MainActor in self.show(progress, interruptions: gate.interruptions) }
+            Task { @MainActor in self.show(progress, gate: gate) }
         }
         let isTypical = gate.interruptions == 0 && report.duration > 60
         return (report, isTypical ? -began.timeIntervalSinceNow / report.duration : nil)
     }
 
-    private func show(_ progress: MatchAnalyzer.Progress, interruptions: Int) {
-        guard isRunning else { return }
-        let phase = progress.stage == .listening ? Phase.listening : .watching
-        // Listening is quick; give it the first tenth.
-        let fraction = progress.stage == .listening ? progress.fraction * 0.1 : 0.1 + progress.fraction * 0.9
-        if self.phase != phase || seenInterruptions != interruptions || started == nil {
-            self.phase = phase
-            seenInterruptions = interruptions
-            started = (Date(), fraction)
-            secondsLeft = nil
-        }
-        self.fraction = fraction
+    func show(_ progress: MatchAnalyzer.Progress, gate: ForegroundGate, at now: Date = Date()) {
+        // iOS lets the work go on for a moment when the app has left the screen, and stops it then. A clock started there would count the whole break.
+        guard isRunning, !gate.isAway else { return }
+        phase = progress.stage == .listening ? .listening : .watching
+        // Listening is quick; give it the first tenth. The percentage never falls, not even when something is watched again after an interruption.
+        fraction = max(fraction, progress.stage == .listening ? progress.fraction * 0.1 : 0.1 + progress.fraction * 0.9)
         sounds = progress.sounds
-        if phase == .watching, let started, fraction - started.fraction > 0.04 {
-            secondsLeft = -started.at.timeIntervalSinceNow * (1 - fraction) / (fraction - started.fraction)
+        guard progress.stage == .watching else { return }
+        if seenInterruptions != gate.interruptions {
+            seenInterruptions = gate.interruptions
+            timeLeft.restart()
         }
+        timeLeft.update(progress.fraction, at: now)
+        secondsLeft = timeLeft.seconds
     }
 
     private static func explain(_ error: Error) -> String {
@@ -98,23 +97,29 @@ final class CutJob: ObservableObject {
 @MainActor
 final class ForegroundGate {
     private(set) var interruptions = 0
-    private var isAway = UIApplication.shared.applicationState == .background
+    private(set) var isAway = UIApplication.shared.applicationState == .background
     private var waiting: [CheckedContinuation<Void, Never>] = []
     private var observers: [NSObjectProtocol] = []
 
     init() {
-        observe(UIApplication.didEnterBackgroundNotification) {
-            $0.interruptions += 1
-            $0.isAway = true
-        }
-        observe(UIApplication.didBecomeActiveNotification) {
-            $0.isAway = false
-            $0.waiting.forEach { $0.resume() }
-            $0.waiting = []
-        }
+        observe(UIApplication.didEnterBackgroundNotification) { $0.close() }
+        observe(UIApplication.didBecomeActiveNotification) { $0.open() }
     }
 
     deinit { observers.forEach(NotificationCenter.default.removeObserver) }
+
+    /// The app has left the screen.
+    func close() {
+        interruptions += 1
+        isAway = true
+    }
+
+    /// The app is back.
+    func open() {
+        isAway = false
+        waiting.forEach { $0.resume() }
+        waiting = []
+    }
 
     /// Returns at once in the foreground, otherwise when the app is back.
     func pass() async -> Int {

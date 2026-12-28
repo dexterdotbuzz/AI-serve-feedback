@@ -20,7 +20,7 @@ struct MatchAnalyzer: Sendable {
 
     struct Progress: Sendable {
         var stage: Stage
-        /// 0…1 within the stage.
+        /// 0…1 within the stage. Falls when something has to be done again.
         var fraction: Double
         /// When something that could be a hit was heard. Known once listening is over.
         var sounds: [Double]
@@ -145,29 +145,34 @@ struct MatchAnalyzer: Sendable {
     }
 
     /// Several parts at once, because the decoder, the graphics chip and the neural engine can overlap their work.
-    private func watch(_ parts: [ClosedRange<Double>], with watcher: PlayerWatcher, home: PlayerHome, progress: @escaping @Sendable (Double) -> Void) async throws -> [BodyFrame] {
-        let total = max(1, parts.reduce(0) { $0 + $1.upperBound - $1.lowerBound })
-        return try await withThrowingTaskGroup(of: (seconds: Double, frames: [BodyFrame]?).self) { group in
-            var waiting = parts.makeIterator()
+    func watch(_ parts: [ClosedRange<Double>], with watcher: PlayerWatcher, home: PlayerHome, progress: @escaping @Sendable (Double) -> Void) async throws -> [BodyFrame] {
+        let watched = SharedProgress(total: parts.reduce(0) { $0 + $1.upperBound - $1.lowerBound }, tell: progress)
+        let frames = try await withThrowingTaskGroup(of: [BodyFrame]?.self) { group in
+            var waiting = parts.enumerated().makeIterator()
             func startNext() {
-                guard let part = waiting.next() else { return }
+                guard let (number, part) = waiting.next() else { return }
                 group.addTask(priority: .userInitiated) {
-                    (part.upperBound - part.lowerBound, try await persistently { try watcher.follow(from: part.lowerBound, to: part.upperBound, home: home) })
+                    let frames = try await persistently {
+                        watched.startOver(number)
+                        return try watcher.follow(from: part.lowerBound, to: part.upperBound, home: home) { watched.reached($0, in: number) }
+                    }
+                    watched.reached(part.upperBound - part.lowerBound, in: number)
+                    return frames
                 }
             }
             for _ in 0..<Self.partsAtOnce(cores: ProcessInfo.processInfo.activeProcessorCount) { startNext() }
             var frames: [BodyFrame] = []
-            var done = 0.0, unreadable = 0
-            for try await finished in group {
-                if let found = finished.frames { frames += found } else { unreadable += 1 }
+            var unreadable = 0
+            for try await found in group {
+                if let found { frames += found } else { unreadable += 1 }
                 // One damaged spot should not cost the whole video, but a video that is mostly damaged is an error.
                 if unreadable * 2 > parts.count { throw MatchError.unreadable }
-                done += finished.seconds
-                progress(done / total)
                 startNext()
             }
             return frames.sorted { $0.time < $1.time }
         }
+        progress(1)
+        return frames
     }
 
     /// Whoever waits for a picture keeps one of Swift's threads, and there are only as many as cores.

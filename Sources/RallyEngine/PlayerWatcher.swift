@@ -52,7 +52,8 @@ struct PlayerWatcher: Sendable {
     }
 
     /// Follows the player from `start` to `end`, about fifteen looks per second.
-    func follow(from start: Double, to end: Double, home: PlayerHome) throws -> [BodyFrame] {
+    /// - Parameter progress: Is told before each look how many seconds have been watched.
+    func follow(from start: Double, to end: Double, home: PlayerHome, progress: (Double) -> Void) throws -> [BodyFrame] {
         let finder = BodyFinder()
         let (reader, output) = try source.reader(from: start, to: end)
         defer { reader.cancelReading() }
@@ -66,6 +67,7 @@ struct PlayerWatcher: Sendable {
             guard time * SwingTrack.rate >= next - 0.25, let buffer = CMSampleBufferGetImageBuffer(sample) else { continue }
             next = max(next + 1, (time * SwingTrack.rate).rounded() + 1)
             try Task.checkCancellation()
+            progress(time - start)
             try autoreleasepool {
                 let previous = frames.last.flatMap { time - $0.time < 0.5 ? $0 : nil }
                 let seen = try finder.nearestPlayer(in: buffer, of: source, patch: patch, time: time, previous: previous)

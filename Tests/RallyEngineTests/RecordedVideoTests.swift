@@ -9,17 +9,25 @@ struct RecordedVideoTests {
         var name: String
         var duration: Double
         var truth: [ClosedRange<Double>]
-        var allowedSplits: Int
-        var testDescription: String { name }
+        var isFromPhone = false
+        var testDescription: String { isFromPhone ? "\(name), measured on an iPhone" : name }
+
+        /// The same video on an iPhone 17 Pro. It hears exactly the same, but sees the hands a little differently.
+        var onPhone: Video {
+            var video = self
+            video.isFromPhone = true
+            return video
+        }
     }
 
     static let play = Video(name: "play", duration: 528.3, truth: [
         0...29, 71...120.5, 153...158, 162.3...166.5, 170.5...193, 219.5...231.5, 234...251.5, 292.5...334, 351.5...401, 404.5...411.5, 443.5...497,
-    ], allowedSplits: 1)
+    ])
     static let lesson = Video(name: "lesson", duration: 1144.5, truth: [
         0.5...11.5, 60.8...68, 76.5...86.5, 93...106, 152...167.5, 185...205.5, 239...254, 261...273, 318...335, 355...383, 546...548, 557...589,
         620.5...627.5, 685.5...703.5, 723...738, 801.5...803.5, 835...850.5, 862...901, 966.5...1009, 1081...1127,
-    ], allowedSplits: 0)
+    ])
+    static let videos = [play, lesson, play.onPhone, lesson.onPhone]
 
     private func numbers(_ file: String) throws -> [[Float]] {
         let url = try #require(Bundle.module.url(forResource: file, withExtension: "csv", subdirectory: "Fixtures"))
@@ -28,12 +36,12 @@ struct RecordedVideoTests {
 
     private func cues(_ video: Video) throws -> (impacts: [Impact], swings: SwingTrack) {
         (try numbers("\(video.name)-impacts").map { Impact(time: Double($0[0]), strength: $0[1], low: $0[2]) },
-         SwingTrack(travel: try numbers("\(video.name)-travel").map { $0[0] }))
+         SwingTrack(travel: try numbers("\(video.name)-travel" + (video.isFromPhone ? "-iphone" : "")).map { $0[0] }))
     }
 
     private func overlap(_ a: Rally, _ b: ClosedRange<Double>) -> Double { min(a.end, b.upperBound) - max(a.start, b.lowerBound) }
 
-    @Test(arguments: [play, lesson]) func findsEveryRallyAndNothingElse(_ video: Video) throws {
+    @Test(arguments: videos) func findsEveryRallyAndNothingElse(_ video: Video) throws {
         let (impacts, swings) = try cues(video)
         let report = MatchAnalyzer.judge(impacts: impacts, swings: swings, duration: video.duration).report
         #expect(report.usedPicture)
@@ -44,7 +52,7 @@ struct RecordedVideoTests {
             #expect(covered >= 0.9 * (rally.upperBound - rally.lowerBound), "missed footage in \(rally)")
         }
         for rally in found { #expect(video.truth.contains { overlap(rally, $0) > 0 }, "false rally at \(rally.start)") }
-        #expect(found.count <= video.truth.count + video.allowedSplits)
+        #expect(found.count == video.truth.count)
     }
 
     @Test(arguments: [play, lesson]) func soundAloneStillFindsNearlyEverything(_ video: Video) throws {
@@ -64,7 +72,7 @@ struct RecordedVideoTests {
         }
     }
 
-    @Test(arguments: [play, lesson]) func stillCutsWhenTheNeighboursArePlaying(_ video: Video) throws {
+    @Test(arguments: videos) func stillCutsWhenTheNeighboursArePlaying(_ video: Video) throws {
         let (impacts, swings) = try cues(video)
         func judge(_ impacts: [Impact]) -> MatchReport { MatchAnalyzer.judge(impacts: impacts, swings: swings, duration: video.duration).report }
         func kept(_ report: MatchReport) -> Double { report.rallies.reduce(0) { $0 + $1.end - $1.start } }
